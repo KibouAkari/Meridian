@@ -306,3 +306,56 @@ test('Camera expansion contains unique, geolocated directory entries', () => {
     assert.ok(data.every(([lat, lon]) => Number.isFinite(lat) && Number.isFinite(lon)))
   }
 })
+
+import { estimate } from '../public/traffic.js'
+import { gunzipSync } from 'node:zlib'
+test('Short aircraft projections wrap at the date line and leave reports intact', () => {
+  const p = {
+    lat: 0,
+    lon: 179.99,
+    details: {
+      Reported: '2026-12-09T10:00:00Z',
+      Altitude: '37000 ft',
+      Track: '90°',
+      Speed: '460 kt',
+    },
+  }
+  const t = Date.parse(p.details.Reported)
+  assert.ok(estimate(p, t + 30000).lon < -179)
+  assert.equal(p.lon, 179.99)
+  assert.equal(estimate(p, t + 46000), p)
+  assert.equal(estimate(p, t - 1000), p)
+  p.details.Altitude = 'Ground'
+  assert.equal(estimate(p, t + 2000), p)
+})
+test('Worldwide station list retains unlocated HTTPS entries without inventing positions', async () => {
+  const station = {
+    name: 'Station',
+    geo_lat: null,
+    geo_long: null,
+    url: 'https://example.org/audio',
+    url_resolved: 'http://example.org/audio',
+  }
+  const list = await run({ layer: 'radio', scope: 'all', page: 0 }, [station])
+  assert.equal(list.stations[0].lat, null)
+  assert.equal(list.stations[0].audio, station.url)
+  assert.deepEqual(await run({ layer: 'radio' }, [station]), [])
+  await assert.rejects(run({ layer: 'radio', scope: 'all', page: 20 }, []), RangeError)
+})
+test('Expanded camera snapshot paths match their declared HTTPS hosts and CSP', () => {
+  const data = JSON.parse(gunzipSync(readFileSync('public/networks.gz')))
+  const csp = JSON.parse(readFileSync('vercel.json')).headers[0].headers.find(
+    (h) => h.key === 'Content-Security-Policy',
+  ).value
+  const images = new Set()
+  for (const [host, prefix, items] of data) {
+    assert.ok(csp.includes('https://' + host))
+    for (const [lat, lon, name, code, path] of items) {
+      const url = new URL('https://' + host + prefix + path)
+      assert.equal(url.host, host)
+      assert.ok(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && name && code)
+      images.add(url.href)
+    }
+  }
+  assert.equal(images.size, 32526)
+})

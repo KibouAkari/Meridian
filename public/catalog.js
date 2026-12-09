@@ -2,7 +2,7 @@ export const specs = {
   cameras: [
     'Public cameras',
     '#5ce4ee',
-    'Browse California, Austin, British Columbia, London, Finland and Singapore. Select a group to choose a camera. Windy adds nearby locations with a configured key.',
+    'Browse public road, river and weather cameras by country. Images refresh at the operator’s interval. Some locations also offer clips or live video.',
   ],
   flights: [
     'Aircraft',
@@ -32,7 +32,7 @@ export const specs = {
   radio: [
     'Broadcast radio',
     '#7cdec2',
-    'Geolocated stations from Radio Browser. Select a station and press play.',
+    'Map pins require coordinates. The worldwide directory also includes stations without a map location. HTTPS streams play on demand where supported.',
   ],
   atc: [
     'Aviation audio',
@@ -41,6 +41,9 @@ export const specs = {
   ],
 }
 export const places = [
+  ['Tokyo rivers', 35.681, 139.78, 11],
+  ['Hong Kong', 22.316, 114.169, 12],
+  ['Madrid', 40.42, -3.69, 11],
   ['London cameras', 51.5096, -0.13484, 14],
   ['Zürich Airport', 47.458, 8.555, 11],
   ['San Francisco Bay', 37.79, -122.39, 9],
