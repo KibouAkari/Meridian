@@ -62,7 +62,7 @@ export function aircraftCanvas(canvas) {
         for (const [lat, lon] of points) {
           const q = project({ lat, lon: ((lon + 540) % 360) - 180 })
           if (q) {
-            if (!prev || Math.abs(prev[0] - q[0]) > Math.max(w, 256 * 2 ** z) * 0.65)
+            if (!prev || Math.abs(prev[0] - q[0]) > 256 * 2 ** z * 0.65)
               ctx.moveTo(...q)
             else ctx.lineTo(...q)
           }
