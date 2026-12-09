@@ -1,7 +1,18 @@
+import {check,record} from './health.js'
 export function cameraPlayer(body, p) {
   const box = document.createElement('div')
   box.className = 'camera'
   body.append(box)
+  const windy=p.publisher?.match(/^https:\/\/www\.windy\.com\/webcams\/(\d+)$/)
+  if(windy || p.youtube){
+    const frame=document.createElement('iframe')
+    frame.title=p.name
+    frame.loading='lazy'
+    frame.allowFullscreen=true
+    frame.src=windy?'https://webcams.windy.com/webcams/public/embed/player/'+windy[1]+'/day':'https://www.youtube-nocookie.com/embed/'+p.youtube
+    box.append(frame)
+    return ()=>frame.remove()
+  }
   const img = new Image()
   const label = document.createElement('p')
   const video = document.createElement('video')
@@ -38,11 +49,16 @@ export function cameraPlayer(body, p) {
     img.src = url.href
   }
   img.onload = () => {
+    if(disposed)return
+    record(p.image,true)
     if (video.hidden) label.textContent = 'Snapshot loaded · ' + new Date().toLocaleTimeString()
   }
   img.onerror = () => {
+    if(disposed)return
+    record(p.image,false)
     img.hidden = true
-    label.textContent = 'Snapshot unavailable · retry or select another camera'
+    const last=check(p.image)?.last
+    label.textContent = 'Snapshot unavailable' + (last?' · last loaded '+new Date(last).toLocaleString():'')
   }
   refresh.onclick = snapshot
   snapshot()

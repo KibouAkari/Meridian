@@ -5,12 +5,13 @@ export async function catalogue(name) {
 }
 export async function cameraDirectory() {
   const data = await Promise.allSettled(
-    ['california', 'finland', 'london', 'bc', 'austin'].map(catalogue),
+    ['california', 'finland', 'london', 'bc', 'austin', 'world-cameras'].map(catalogue),
   )
-  const [ca, fi, uk, bc, tx] = data.map((d) => d.value || [])
-  if (!ca.length && !fi.length && !uk.length && !bc.length && !tx.length)
+  const [ca, fi, uk, bc, tx, world] = data.map((d) => d.value || [])
+  if (!data.some(result=>result.value?.length))
     throw Error('Camera index unavailable')
   return [
+    ...world.map(([lat,lon,name,youtube,Country,Category])=>({lat,lon,name,youtube,source:"TV Atlas",details:{Country,Category}})),
     ...bc.map(([lat, lon, name, id]) => ({
       lat,
       lon,
@@ -134,6 +135,6 @@ export async function publisherDirectory() {
   const stream = new Blob([bytes]).stream()
   const rows = await new Response(bytes[0] === 31 ? stream.pipeThrough(new DecompressionStream('gzip')) : stream).json()
   return rows.map(([lat,lon,name,source,code,publisher,City]) => ({
-    lat,lon,name,source,publisher,details:{Country:/^[A-Z]{2}$/.test(code)?regions.of(code):code, City},
+    lat,lon,name,source,publisher,image:source==='Windy'?undefined:publisher,details:{Country:/^[A-Z]{2}$/.test(code)?regions.of(code):code, City},
   }))
 }

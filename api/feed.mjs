@@ -16,6 +16,7 @@ export default async function handler(req, res) {
       satellites: 7200,
       photo: 86400,
       cities: 86400,
+      'aircraft-photo': 86400,
       flight: 1800,
       singapore: 60,
       worldcams: 300,

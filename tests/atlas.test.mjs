@@ -359,3 +359,13 @@ test('Expanded camera snapshot paths match their declared HTTPS hosts and CSP', 
   }
   assert.equal(images.size, 32526)
 })
+
+test('Callsign route match accepts a nearby aircraft and excludes a distant one',async()=>{
+  const {plausibleEndpoints}=await import('../public/routes.js')
+  assert.ok(plausibleEndpoints({lat:48,lon:8},[47,8],[50,9]))
+  assert.equal(plausibleEndpoints({lat:40,lon:-74},[47,8],[50,9]),false)
+})
+test('Aircraft thumbnails require a matched photo and an allowed credit URL',async()=>{
+  const args={layer:'aircraft-photo',hex:'abcdef'}
+  assert.deepEqual(await run(args,{data:[{image:'https://outside.example/image',link:'https://airport-data.com/photo'}]}),{})
+})
