@@ -1,3 +1,6 @@
+import { cameraPlayer } from './media.js'
+import { signalCanvas } from './signals.js'
+import { airport, airportURL, catalogue, cameraDirectory, nearestAirport } from './directory.js'
 import { globe } from './globe.js'
 import { licensedAudio } from './licensed-audio.js'
 import { specs, places, directory } from './catalog.js'
@@ -14,21 +17,24 @@ function button(label, parent, action) {
   b.onclick = action
   return b
 }
-const enabled = new Set(['cameras', 'atc']),
+const enabled = new Set(['cameras', 'flights']),
   rows = { ...directory },
   versions = {},
   pending = {},
   controls = {},
   timers = {}
 let mode = 'globe',
-  lat = 24,
-  lon = 18,
+  lat = 46,
+  lon = 9,
   view = 'World overview',
   countries = [],
-  district = 4,
+  district = 0,
   worldcams = false,
+  airportList = [],
+  cameraIndex,
+  disposeMedia,
   findISS = false,
-  group = 'visual',
+  group = 'active',
   radioTerm = '',
   worker,
   frames = [],
@@ -44,6 +50,7 @@ $('imageryDate').max = yesterday
 $('imageryDate').min = '2018-01-01'
 $('imageryDate').value = yesterday
 $('imageryDate').onchange = basemap
+const mapSignals = signalCanvas($('mapSignals'))
 const globeView = globe($('sphere'), $('dots'))
 const map = L.map('map', {
   zoomControl: false,
@@ -55,7 +62,7 @@ const map = L.map('map', {
 }).setView([lat, lon], 3)
 const land = L.layerGroup().addTo(map),
   labels = L.layerGroup().addTo(map),
-  marks = L.layerGroup().addTo(map)
+  cityPin = L.layerGroup().addTo(map)
 map.attributionControl.setPrefix(false)
 L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map)
 const status = (s) => ($('status').textContent = s)
@@ -71,7 +78,7 @@ function note(k, t) {
 }
 function all() {
   return [...enabled].flatMap((k) =>
-    (rows[k] || []).map((p) => ({ ...p, color: specs[k][1], kind: k }))
+    (rows[k] || []).map((p) => ({ ...p, color: specs[k][1], kind: k })),
   )
 }
 function draw() {
@@ -82,7 +89,7 @@ function draw() {
       globeView.points(points)
       return
     }
-    marks.clearLayers()
+
     labels.clearLayers()
     const b = map.getBounds().pad(0.05),
       bins = new Set(),
@@ -99,25 +106,76 @@ function draw() {
           }).addTo(labels)
         }
       }
-    for (const p of points.sort((a, b) => Number(!!b.iss) - Number(!!a.iss))) {
+    mapSignals.render(points, (p) => {
       const lng = +p.lon + 360 * Math.round((map.getCenter().lng - p.lon) / 360)
-      if (!b.contains([p.lat, lng])) continue
-      const xy = map.latLngToContainerPoint([p.lat, lng]),
-        bin = Math.floor(xy.x / 12) + ',' + Math.floor(xy.y / 12)
-      if (bins.has(bin)) continue
-      bins.add(bin)
-      L.circleMarker([p.lat, lng], {
-        radius: p.iss ? 7 : 5,
-        weight: 1.4,
-        color: '#081923',
-        fillColor: p.color,
-        fillOpacity: 1,
-        bubblingMouseEvents: false,
-      })
-        .addTo(marks)
-        .on('click', () => inspect(p))
-    }
+      const xy = map.latLngToContainerPoint([p.lat, lng])
+      return [xy.x, xy.y]
+    })
   })
+}
+function choose(members, globalList = false) {
+  if (members.length === 1) return inspect(members[0])
+  closeDetail()
+  const body = $('inside')
+  $('detail').hidden = false
+  el('small', globalList ? 'LAYER DIRECTORY' : 'GROUPED MARKERS', body)
+  el('h3', members.length.toLocaleString() + (globalList ? ' loaded' : ' in this area'), body)
+  const first = members.find((p) => p.iss) || members[0]
+  if (!globalList)
+    button('Zoom here', body, () => {
+      closeDetail()
+      if (mode === 'globe' && globeView.zoom < 9) {
+        lat = first.lat
+        lon = first.lon
+        globeView.zoom *= 2.5
+        globeView.center(lat, lon)
+        moved()
+      } else go(first.name, first.lat, first.lon, Math.min(19, Math.max(8, map.getZoom() + 2)))
+    })
+  const filter = el('select', null, body)
+  filter.setAttribute('aria-label', 'Filter grouped markers')
+  const search = el('input', null, body)
+  search.placeholder = 'Filter by name or ID'
+  search.className = 'filter'
+  const list = el('div', null, body)
+  const kinds = [...new Set(members.map((p) => p.kind))]
+  for (const k of ['', ...kinds]) {
+    const o = el(
+      'option',
+      k ? specs[k][0] + ' (' + members.filter((p) => p.kind === k).length + ')' : 'All layers',
+      filter,
+    )
+    o.value = k
+  }
+  function render() {
+    const q = fold(search.value)
+    const matching = members.filter(
+      (p) =>
+        (!filter.value || filter.value === p.kind) &&
+        (!q || fold(p.name + ' ' + Object.values(p.details || {}).join(' ')).includes(q)),
+    )
+    list.replaceChildren()
+    let offset = 0
+    function page() {
+      for (const p of matching.slice(offset, offset + 40)) {
+        const b = button(p.name, list, () => inspect(p))
+        b.className = 'member'
+        b.style.borderLeftColor = p.color
+        el('small', specs[p.kind][0] + ' · ' + p.source, b)
+      }
+      offset += 40
+      if (offset < matching.length) {
+        const more = button('More results', list, () => {
+          more.remove()
+          page()
+        })
+      }
+    }
+    if (!matching.length) el('p', 'No matching signals', list)
+    page()
+  }
+  filter.onchange = search.oninput = render
+  render()
 }
 function basemap() {
   if (tiles) map.removeLayer(tiles)
@@ -158,13 +216,15 @@ function basemap() {
 function setMode(next, z = map.getZoom()) {
   mode = next
   const flat = mode === 'map'
-  $('map').hidden = $('maptools').hidden = !flat
+  $('mapSignals').hidden = $('map').hidden = $('maptools').hidden = !flat
   $('globe').hidden = flat
   $('mapMode').setAttribute('aria-pressed', flat)
   $('globeMode').setAttribute('aria-pressed', !flat)
   if (flat) {
-    map.invalidateSize()
-    map.setView([lat, lon], z)
+    const target = [lat, lon]
+    map.invalidateSize({ pan: false })
+    map.setView(target, z, { animate: false })
+    moved()
     basemap()
   } else {
     globeView.center(lat, lon)
@@ -175,6 +235,8 @@ function setMode(next, z = map.getZoom()) {
   draw()
 }
 function go(name, a, b, z) {
+  cityPin.clearLayers()
+  if (z >= 8 && $('base').value === 'atlas') $('base').value = 'street'
   lat = +a
   lon = +b
   view = name
@@ -197,28 +259,50 @@ function moved() {
     }
 }
 map.on('moveend', moved)
-map.on('click', (e) =>
+map.on('movestart', () => ($('mapSignals').style.visibility = 'hidden'))
+map.on('moveend', () => ($('mapSignals').style.visibility = 'visible'))
+map.on('mousemove', (e) => {
+  map.getContainer().style.cursor = mapSignals.hit(e.originalEvent) ? 'pointer' : 'grab'
+})
+map.on('click', (e) => {
+  const members = mapSignals.hit(e.originalEvent)
+  if (members) return choose(members)
   inspect({
     name: 'Selected location',
     lat: e.latlng.lat,
     lon: e.latlng.wrap().lng,
     source: 'Map coordinates',
   })
-)
+})
 $('globeMode').onclick = () => setMode('globe')
 $('mapMode').onclick = () => setMode('map')
 $('base').onchange = basemap
-$('plus').onclick = () => (mode === 'globe' ? setMode('map', 3) : map.zoomIn())
-$('minus').onclick = () => {
-  if (mode === 'map' && map.getZoom() > 2) map.zoomOut()
-  else {
-    view = 'World overview'
-    setMode('globe')
+let zoomTimer
+function zoomGlobe(factor, anchor) {
+  const before = globeView.zoom
+  globeView.zoom *= factor
+  if (anchor && globeView.zoom > before) {
+    const amount = 1 - before / globeView.zoom
+    lat = Math.max(-89, Math.min(89, lat + (anchor[0] - lat) * amount))
+    lon = ((lon + (((anchor[1] - lon + 540) % 360) - 180) * amount + 540) % 360) - 180
   }
+  globeView.center(lat, lon, true)
+  caption()
+  clearTimeout(zoomTimer)
+  zoomTimer = setTimeout(() => {
+    if (mode === 'globe') {
+      globeView.center(lat, lon)
+      moved()
+    }
+  }, 135)
 }
+$('plus').onclick = () => (mode === 'globe' ? zoomGlobe(1.6) : map.zoomIn())
+$('minus').onclick = () => (mode === 'globe' ? zoomGlobe(1 / 1.6) : map.zoomOut())
 $('home').onclick = () => {
-  lat = 24
-  lon = 18
+  globeView.zoom = 1
+  cityPin.clearLayers()
+  lat = 46
+  lon = 9
   view = 'World overview'
   closeDetail()
   setMode('globe')
@@ -229,13 +313,38 @@ $('mobileLayers').onclick = () =>
 let drag,
   raf = 0
 const surface = $('globe')
+const fingers = new Map()
+let separation = 0
+surface.onwheel = (e) => {
+  e.preventDefault()
+  zoomGlobe(
+    Math.exp(-Math.max(-220, Math.min(220, e.deltaY * (e.deltaMode ? 16 : 1))) * 0.0025),
+    globeView.location(e),
+  )
+}
 surface.onpointerdown = (e) => {
+  fingers.set(e.pointerId, e)
+  if (fingers.size > 1) {
+    surface.setPointerCapture(e.pointerId)
+    drag = null
+    return
+  }
   drag = [e.clientX, e.clientY, lat, lon]
   surface.setPointerCapture(e.pointerId)
 }
 surface.onpointermove = (e) => {
+  if (!drag && e.pointerType === 'mouse')
+    surface.style.cursor = globeView.hit(e) ? 'pointer' : 'grab'
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, e)
+  if (fingers.size === 2) {
+    const [a, b] = fingers.values()
+    const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+    if (separation) zoomGlobe(distance / separation)
+    separation = distance
+    return
+  }
   if (!drag) return
-  const scale = 130 / Math.max(1, $('sphere').clientWidth)
+  const scale = 58 / Math.max(1, globeView.radius)
   lat = Math.max(-85, Math.min(85, drag[2] + (e.clientY - drag[1]) * scale))
   lon = ((drag[3] - (e.clientX - drag[0]) * scale + 540) % 360) - 180
   if (!raf)
@@ -246,6 +355,8 @@ surface.onpointermove = (e) => {
     })
 }
 surface.onpointerup = (e) => {
+  fingers.delete(e.pointerId)
+  separation = 0
   if (!drag) return
   cancelAnimationFrame(raf)
   raf = 0
@@ -255,7 +366,7 @@ surface.onpointerup = (e) => {
   if (click) {
     const p = globeView.hit(e),
       loc = globeView.location(e)
-    if (p) inspect(p)
+    if (p) choose(p)
     else if (loc)
       inspect({
         name: 'Selected location',
@@ -268,10 +379,13 @@ surface.onpointerup = (e) => {
     moved()
   }
 }
-surface.onpointercancel = () => {
+surface.onpointercancel = (e) => {
+  fingers.delete(e.pointerId)
+  separation = 0
   drag = null
 }
 surface.onkeydown = (e) => {
+  if (['+', '=', '-'].includes(e.key)) return zoomGlobe(e.key === '-' ? 1 / 1.6 : 1.6)
   const step = {
     ArrowLeft: [0, -10],
     ArrowRight: [0, 10],
@@ -288,7 +402,10 @@ surface.onkeydown = (e) => {
 }
 addEventListener('resize', () => {
   if (mode === 'globe') globeView.center(lat, lon)
-  else map.invalidateSize()
+  else {
+    map.invalidateSize()
+    draw()
+  }
 })
 async function api(layer, params = {}) {
   const res = await fetch('/api/feed?' + new URLSearchParams({ layer, ...params }), {
@@ -299,6 +416,13 @@ async function api(layer, params = {}) {
 }
 let track
 function closeDetail() {
+  disposeMedia?.()
+  disposeMedia = null
+  for (const player of $('inside').querySelectorAll('audio')) {
+    player.pause()
+    player.removeAttribute('src')
+    player.load()
+  }
   if (track) {
     map.removeLayer(track)
     track = null
@@ -323,32 +447,112 @@ function fields(parent, data) {
       el('dd', v, dl)
     }
 }
+function airportAudio(body, code) {
+  if (!/^[A-Z]{4}$/.test(code)) return
+  const channel = licensedAudio[code]
+  link(body, code + ' · LiveATC ↗', airportURL(code))
+  if (channel?.url?.startsWith('https://')) {
+    el('p', channel.credit, body)
+    const audio = el('audio', null, body)
+    audio.controls = true
+    audio.preload = 'none'
+    audio.src = channel.url
+  }
+}
+async function flightCard(p, body, preview, id) {
+  const card = el('section', null, body)
+  const channels = el('section', null, body)
+  const near = nearestAirport(p, airportList)
+  if (near) {
+    el('small', 'NEARBY AIRPORT AUDIO', channels)
+    airportAudio(channels, near.details.ICAO)
+  }
+  if (!/^[a-f0-9]{6}$/i.test(p.details.ICAO)) return
+  card.textContent = 'Looking up flight…'
+  try {
+    const data = await api('flight', { hex: p.details.ICAO, call: p.details.Callsign || '' })
+    if (detailId !== id) return
+    card.replaceChildren()
+    if (data.photo) {
+      const img = new Image()
+      img.alt = p.details.Registration || p.name
+      img.onload = () => {
+        if (detailId === id) {
+          preview.replaceChildren()
+          const a = link(preview, 'Airport-Data.com ↗', data.credit)
+          a.prepend(img)
+        }
+      }
+      img.src = data.photo
+    }
+    if (data.route) {
+      const r = data.route
+      el('h3', r.from + ' → ' + r.to, card)
+      el(
+        'p',
+        [r.flight, r.airline, r.origin + ' → ' + r.destination].filter(Boolean).join(' · '),
+        card,
+      )
+      el('small', 'CALLSIGN MATCH · ADSBDB', card)
+      el('small', 'ROUTE AIRPORT AUDIO', channels)
+      for (const code of new Set([r.from, r.to]))
+        if (code !== near?.details.ICAO) airportAudio(channels, code)
+    } else el('p', 'No route match for this callsign', card)
+    fields(card, data.details)
+  } catch {
+    card.textContent = 'Flight lookup unavailable'
+  }
+}
 function inspect(p) {
   closeDetail()
   const id = detailId,
     body = $('inside')
   $('detail').hidden = false
+  $('detail').scrollTop = 0
   el('small', p.kind ? specs[p.kind][0].toUpperCase() : 'LOCATION', body)
   el('h3', p.name, body)
   el('p', p.source, body)
-  fields(body, { Position: pos(+p.lat, +p.lon), ...p.details })
-  if (p.image) {
-    const img = el('img', null, body)
-    img.alt = p.name + ' · publisher snapshot'
-    img.referrerPolicy = 'no-referrer'
-    img.src = p.image
-    img.onerror = () => {
-      img.hidden = true
-      status('Snapshot unavailable. Refresh to try again.')
-    }
-    img.onload = () => {
-      img.hidden = false
-    }
-    button('Refresh snapshot', body, () => {
-      img.src = p.image + '?t=' + Date.now()
-    })
+  if (p.image) disposeMedia = cameraPlayer(body, p)
+  let preview
+  if (['flights', 'ships', 'satellites'].includes(p.kind)) {
+    preview = el('div', null, body)
+    const art = el('div', null, preview)
+    art.className = 'model ' + p.kind
+    el('small', 'Category illustration', preview)
   }
-  if (p.video) link(body, 'Open publisher video (HLS) ↗', p.video)
+  if (p.kind === 'flights') flightCard(p, body, preview, id)
+  if (p.kind === 'ships' || p.kind === 'satellites') {
+    api('photo', { kind: p.kind, id: p.details.NORAD || p.details.MMSI })
+      .then((data) => {
+        if (!data.photo || id !== detailId) return
+        const img = new Image()
+        img.alt = p.name
+        img.onload = () => {
+          if (id !== detailId) return
+          preview.replaceChildren()
+          link(preview, data.label + ' ↗', data.credit).prepend(img)
+          if (data.licenseURL) link(preview, 'Licence ↗', data.licenseURL)
+        }
+        img.src = data.photo
+      })
+      .catch(() => {})
+  }
+  if (p.zone) {
+    try {
+      el(
+        'p',
+        new Intl.DateTimeFormat(undefined, {
+          timeZone: p.zone,
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(new Date()) +
+          ' · ' +
+          p.zone,
+        body,
+      )
+    } catch {}
+  }
+  fields(body, { Position: pos(+p.lat, +p.lon), ...p.details })
   const licensed = licensedAudio[p.iss ? 'ISS' : p.details?.ICAO]
   const audioURL = p.audio || (licensed && /^https:\/\//.test(licensed.url) ? licensed.url : null)
   if (licensed && audioURL) el('p', licensed.credit, body)
@@ -383,7 +587,7 @@ function inspect(p) {
     link(
       body,
       'ARISS contacts & radio status ↗',
-      'https://www.ariss.org/current-status-of-iss-stations.html'
+      'https://www.ariss.org/current-status-of-iss-stations.html',
     )
   button('View on map', body, () => go(p.name, p.lat, p.lon, 8))
   const w = button('Local weather', body, async () => {
@@ -412,7 +616,7 @@ function radarFrame() {
   const f = frames.at(frame)
   radar = L.tileLayer(
     'https://tilecache.rainviewer.com' + f.path + '/256/{z}/{x}/{y}/2/1_1.png',
-    { maxNativeZoom: 7, maxZoom: 19, opacity: 0.75, zIndex: 4, attribution: 'RainViewer' }
+    { maxNativeZoom: 7, maxZoom: 19, opacity: 0.75, zIndex: 4, attribution: 'RainViewer' },
   ).addTo(map)
   radar.on('tileerror', () => status('Radar tiles unavailable here'))
   note('radar', new Date(f.time * 1000).toISOString().slice(11, 16) + ' UTC · radar frame')
@@ -446,7 +650,7 @@ async function load(k) {
   const seq = (versions[k] = (versions[k] || 0) + 1)
   pending[k] = true
   if (k === 'atc') {
-    note(k, 'Airport directory')
+    note(k, rows.atc.length.toLocaleString() + ' airport lookups')
     pending[k] = false
     draw()
     return
@@ -460,20 +664,24 @@ async function load(k) {
       ships: { lat: Math.round(lat), lon: Math.round(lon) },
       worldcams: { lat: Math.round(lat), lon: Math.round(lon) },
       cameras: { district },
-      satellites: { group },
+      satellites: { group, compact: 1 },
       radio: { q: radioTerm },
     }
-    const data = await api(source, params[source] || {})
+    let data
+    if (k === 'cameras' && !worldcams && district === 0) {
+      cameraIndex ??= cameraDirectory()
+      data = await cameraIndex
+      if (!here()) return
+      rows.cameras = [...directory.cameras, ...data]
+      note(k, data.length.toLocaleString() + ' indexed')
+      draw()
+      const singapore = await api('singapore').catch(() => [])
+      data = [...data, ...singapore]
+    } else {
+      data = await api(source, params[source] || {})
+    }
     if (!here()) return
     if (k === 'satellites') {
-      const elements = data.rows
-      let offset = data.next
-      while (offset !== null) {
-        const page = await api(k, { group, offset })
-        if (!here()) return
-        elements.push(...page.rows)
-        offset = page.next
-      }
       worker?.terminate()
       worker = new Worker('/orbits.js')
       worker.onmessage = ({ data }) => {
@@ -486,7 +694,9 @@ async function load(k) {
               weight: 2,
               interactive: false,
             }).addTo(map)
-            status('Predicted ground track · next 90 minutes')
+            const message = 'Predicted ground track · next 90 minutes'
+            if (!$('orbitStatus')) el('p', message, $('inside')).id = 'orbitStatus'
+            status(message)
           }
           return
         }
@@ -503,7 +713,7 @@ async function load(k) {
         }
       }
       worker.onerror = () => note(k, 'Orbit worker unavailable')
-      worker.postMessage({ rows: elements })
+      worker.postMessage(data)
       orbitFetched = Date.now()
     } else if (k === 'radar') {
       frames = data
@@ -518,17 +728,25 @@ async function load(k) {
           (k === 'cameras'
             ? worldcams
               ? ' nearby cameras'
-              : ' · district ' + district
+              : district
+                ? ' · district ' + district
+                : ' cameras'
             : k === 'ships'
-            ? ' vessel reports'
-            : k === 'flights'
-            ? ' nearby reports'
-            : ' stations')
+              ? ' vessel reports'
+              : k === 'flights'
+                ? ' nearby reports'
+                : ' stations'),
       )
       draw()
     }
   } catch {
     if (here()) {
+      if (k === 'satellites' && group === 'active') {
+        group = 'visual'
+        status('Full catalogue unavailable · loading bright satellites')
+        return load(k)
+      }
+      if (k === 'cameras' && district === 0 && !worldcams) cameraIndex = null
       rows[k] = directory[k] || []
       if (k === 'radar') {
         frames = []
@@ -549,7 +767,7 @@ async function load(k) {
           ? worldcams
             ? 'Nearby feed unavailable · check key'
             : 'Directory · feed unavailable'
-          : 'Source unavailable'
+          : 'Source unavailable',
       )
       draw()
     }
@@ -563,6 +781,17 @@ function options(k) {
   el('small', 'LAYER OPTIONS', box)
   el('h3', specs[k][0], box)
   el('p', specs[k][2], box)
+  if (enabled.has(k) && rows[k]?.length) {
+    button('Browse ' + rows[k].length.toLocaleString() + ' entries', box, () => {
+      $('settings').close()
+      $('panel').classList.remove('open')
+      $('mobileLayers').setAttribute('aria-expanded', 'false')
+      choose(
+        rows[k].map((p) => ({ ...p, kind: k, color: specs[k][1] })),
+        true,
+      )
+    })
+  }
   function select(title, items, value, change) {
     const label = el('label', title + ' ', box),
       s = el('select', null, label)
@@ -577,7 +806,7 @@ function options(k) {
     select(
       'Network',
       [
-        ['ca', 'California traffic'],
+        ['ca', 'Public networks'],
         ['world', 'Windy nearby · key required'],
       ],
       worldcams ? 'world' : 'ca',
@@ -585,18 +814,21 @@ function options(k) {
         worldcams = v === 'world'
         toggle(k, true)
         $('settings').close()
-      }
+      },
     )
   }
   if (k === 'cameras' && !worldcams)
     select(
-      'Caltrans district',
-      Array.from({ length: 12 }, (_, i) => [i + 1, 'District ' + (i + 1)]),
+      'Coverage',
+      [
+        [0, 'All networks'],
+        ...Array.from({ length: 12 }, (_, i) => [i + 1, 'Caltrans district ' + (i + 1)]),
+      ],
       district,
       (v) => {
         district = +v
         toggle(k, true)
-      }
+      },
     )
   if (k === 'satellites') {
     select(
@@ -604,16 +836,21 @@ function options(k) {
       [
         ['visual', 'Bright satellites'],
         ['stations', 'Space stations'],
+        ['weather', 'Weather'],
+        ['science', 'Science'],
+        ['galileo', 'Galileo'],
+        ['gps-ops', 'GPS'],
+        ['starlink', 'Starlink'],
         ['active', 'All active satellites'],
       ],
       group,
       (v) => {
         group = v
         toggle(k, true)
-      }
+      },
     )
     button('Find ISS', box, async () => {
-      if (!(rows[k] || []).some((p) => p.iss)) {
+      if (!enabled.has(k) || !(rows[k] || []).some((p) => p.iss)) {
         findISS = true
         group = 'stations'
         toggle(k, true)
@@ -628,7 +865,7 @@ function options(k) {
     link(
       box,
       'Scheduled ISS contacts ↗',
-      'https://www.ariss.org/upcoming-educational-contacts.html'
+      'https://www.ariss.org/upcoming-educational-contacts.html',
     )
   }
   if (k === 'radio') {
@@ -654,7 +891,7 @@ function options(k) {
       (v) => {
         frame = +v
         radarFrame()
-      }
+      },
     )
   if (k === 'atc') {
     const f = el('form', null, box),
@@ -671,7 +908,7 @@ function options(k) {
         window.open(
           'https://www.liveatc.net/search/?icao=' + input.value.toUpperCase(),
           '_blank',
-          'noopener,noreferrer'
+          'noopener,noreferrer',
         )
     }
     link(box, 'Browse all airports ↗', 'https://www.liveatc.net/')
@@ -708,69 +945,152 @@ for (const [k, [name, color]] of Object.entries(specs)) {
 for (const [name, a, b, z] of places) {
   const p = el('button', name, $('places'))
   p.className = 'preset'
-  el('span', '↗', p)
+  el('span', '›', p)
   p.onclick = () => go(name, a, b, z)
 }
-function local(term) {
-  const q = term.toLowerCase()
-  return [
-    ...all().map((p) => ({ ...p, detail: p.source })),
-    ...places.map(([name, lat, lon, z]) => ({ name, lat, lon, z, detail: 'Field location' })),
-    ...countries.map((c) => ({ ...c.properties, z: 5, detail: 'Country or territory' })),
-  ]
-    .filter((p) => p.name?.toLowerCase().includes(q))
-    .sort((a, b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q))
-    .slice(0, 8)
+function fold(s) {
+  return String(s || '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .trim()
 }
-$('search').onsubmit = async (e) => {
-  e.preventDefault()
-  const term = $('query').value.trim()
+function local(term) {
+  const q = fold(term)
+  const hits = []
+  for (const k of enabled) {
+    for (const p of rows[k] || []) {
+      const fields = [
+        p.name,
+        p.details?.ICAO,
+        p.details?.IATA,
+        p.details?.Registration,
+        p.details?.NORAD,
+        p.details?.MMSI,
+        p.details?.Camera,
+      ].filter(Boolean)
+      if (fields.some((v) => fold(v).includes(q)))
+        hits.push({ ...p, kind: k, detail: p.source, exact: fields.some((v) => fold(v) === q) })
+    }
+  }
+  for (const [name, lat, lon, z] of places)
+    if (fold(name).includes(q))
+      hits.push({ name, lat, lon, z, detail: 'Field location', exact: fold(name) === q })
+  for (const { properties: p } of countries)
+    if (fold(p.name).includes(q))
+      hits.push({ ...p, z: 5, detail: 'Country or territory', exact: fold(p.name) === q })
+  if (!enabled.has('atc') && q.length >= 3) {
+    const a = airportList.find((p) => [p.details.ICAO, p.details.IATA].some((v) => fold(v) === q))
+    if (a) hits.push({ ...a, kind: 'atc', detail: a.source, exact: true })
+  }
+  return hits.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, 8)
+}
+const box = $('results'),
+  input = $('query')
+let debounce,
+  active = -1
+function dismiss() {
+  clearTimeout(debounce)
+  searchId++
+  box.hidden = true
+  active = -1
+}
+function selectResult(p) {
+  dismiss()
+  closeDetail()
+  input.value = p.name
+  const z = p.z || { country: 5, state: 7, city: 12, street: 16, house: 18 }[p.type] || 12
+  go(p.name, p.lat, p.lon, z)
+  if (p.kind) inspect(p)
+  else {
+    L.circleMarker([p.lat, p.lon], {
+      radius: 7,
+      color: '#0c1822',
+      weight: 3,
+      fillColor: '#ceff7c',
+      fillOpacity: 1,
+      bubblingMouseEvents: false,
+    })
+      .addTo(cityPin)
+      .on('click', () => inspect({ ...p, source: p.detail }))
+  }
+}
+async function search(submit) {
+  const term = input.value.trim()
+  dismiss()
   if (term.length < 2) return
-  const id = ++searchId,
-    box = $('results'),
-    localResults = local(term)
-  function results(list, msg) {
+  const id = searchId
+  const matches = local(term)
+  let cities = [],
+    online = []
+  function display(waiting) {
+    if (id !== searchId) return
+    const seen = new Set()
+    const list = [
+      ...matches.filter((p) => p.exact),
+      ...cities.filter((p) => fold(p.name) === fold(term)),
+      ...online,
+      ...cities,
+      ...matches,
+    ].filter((p) => {
+      if (!p.name) return false
+      const key = [p.kind, fold(p.name), Number(p.lat).toFixed(2), Number(p.lon).toFixed(2)].join(
+        '/',
+      )
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     box.replaceChildren()
     box.hidden = false
+    active = -1
     for (const p of list) {
       const b = el('button', p.name, box)
       b.type = 'button'
       el('small', p.detail, b)
-      b.onclick = () => {
-        searchId++
-        box.hidden = true
-        const z = p.z || { country: 5, state: 7, city: 11, street: 16, house: 18 }[p.type] || 12
-        if (z >= 10) $('base').value = 'street'
-        go(p.name, p.lat, p.lon, z)
-        if (p.kind) inspect(p)
-      }
+      b.onclick = () => selectResult(p)
     }
-    if (msg) el('small', msg, box)
+    if (waiting) el('small', 'Searching…', box)
+    else if (!list.length) el('small', 'No matches. Submit for online street search.', box)
   }
-  results(localResults, 'Searching places…')
-  try {
-    const list = await api('search', { q: term })
-    if (id !== searchId) return
-    results(
-      [...localResults, ...list],
-      !list.length && !localResults.length ? 'No matches' : null
-    )
-  } catch {
-    if (id === searchId) results(localResults, 'Online place search unavailable')
+  display(true)
+  cities = await api('cities', { q: term }).catch(() => [])
+  if (id !== searchId) return
+  display(submit)
+  if (submit) {
+    online = await api('search', { q: term }).catch(() => [])
+    display(false)
   }
+}
+input.oninput = () => {
+  dismiss()
+  debounce = setTimeout(() => search(false), 220)
+}
+input.onkeydown = (e) => {
+  const buttons = box.querySelectorAll('button')
+  if (box.hidden || !buttons.length) return
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    active = (active + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+    buttons.forEach((b, i) => b.classList.toggle('selected', i === active))
+    buttons[active].scrollIntoView({ block: 'nearest' })
+  } else if (e.key === 'Enter' && active >= 0) {
+    e.preventDefault()
+    buttons[active].click()
+  }
+}
+$('search').onsubmit = (e) => {
+  e.preventDefault()
+  search(true)
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    searchId++
-    $('results').hidden = true
+    dismiss()
     closeDetail()
   }
 })
 document.addEventListener('pointerdown', (e) => {
-  if (!$('search').contains(e.target)) {
-    searchId++
-    $('results').hidden = true
-  }
+  if (!$('search').contains(e.target)) dismiss()
 })
 function tick() {
   if (!document.hidden) $('clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC'
@@ -806,3 +1126,13 @@ fetch('/world.json')
 caption()
 draw()
 load('cameras')
+load('flights')
+catalogue('airports')
+  .then((data) => {
+    airportList = data.map(airport)
+    rows.atc = airportList
+    if (enabled.has('atc')) load('atc')
+  })
+  .catch(() => {
+    airportList = directory.atc
+  })

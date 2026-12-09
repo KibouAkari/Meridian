@@ -2,7 +2,7 @@ export const specs = {
   cameras: [
     'Public cameras',
     '#73d7af',
-    'Publisher pages worldwide and traffic snapshots across California. Choose a district to load its cameras.',
+    'Browse California, London, Finland and Singapore. Select a group to choose a camera. Windy adds nearby locations with a configured key.',
   ],
   flights: [
     'Aircraft',
@@ -17,7 +17,7 @@ export const specs = {
   satellites: [
     'Satellites',
     '#c49aee',
-    'Positions calculated from CelesTrak orbital elements. The bright catalogue keeps the first load small.',
+    'Positions calculated from CelesTrak orbital elements. Choose a smaller group for a clearer view.',
   ],
   radar: [
     'Weather radar',
@@ -32,10 +32,11 @@ export const specs = {
   atc: [
     'Aviation audio',
     '#dddc97',
-    'Selected airport directory entries. Open the publisher to hear available feeds.',
+    'Airport markers are directory lookups. Check LiveATC for receiver availability. Licensed feeds play directly in the selected airport card.',
   ],
 }
 export const places = [
+  ['London cameras', 51.5096, -0.13484, 14],
   ['Zürich Airport', 47.458, 8.555, 11],
   ['San Francisco Bay', 37.79, -122.39, 9],
   ['Gulf of Finland', 60.03, 24.91, 8],

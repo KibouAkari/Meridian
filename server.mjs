@@ -11,6 +11,7 @@ const types = {
   '.css': 'text/css',
   '.json': 'application/json',
   '.webp': 'image/webp',
+  '.png': 'image/png',
   '.txt': 'text/plain',
   '.svg': 'image/svg+xml',
 }

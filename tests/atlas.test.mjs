@@ -41,7 +41,7 @@ test('Caltrans data follows publisher schema and drops unapproved image hosts', 
   }
   assert.equal(
     (await run({ layer: 'cameras', district: 4 }, { data: [{ cctv: c }] }))[0].name,
-    'TV102'
+    'TV102',
   )
   c.imageData.static.currentImageURL = 'https://outside.example/img'
   assert.equal((await run({ layer: 'cameras', district: 4 }, { data: [{ cctv: c }] })).length, 0)
@@ -50,7 +50,7 @@ test('Aircraft timestamps use receiver time and exclude stale or military-marked
   const a = { lat: 47, lon: 8, seen_pos: 12, flight: ' TEST ', alt_baro: 12000, gs: 100 }
   const data = await run(
     { layer: 'flights', lat: 47, lon: 8 },
-    { now: 1700000000, ac: [a, { ...a, seen_pos: 180 }, { ...a, dbFlags: 1 }] }
+    { now: 1700000000, ac: [a, { ...a, seen_pos: 180 }, { ...a, dbFlags: 1 }] },
   )
   assert.equal(data.length, 1)
   assert.equal(data[0].name, 'TEST')
@@ -67,7 +67,7 @@ test('Vessel report retains identifier, zero speed and source time', async () =>
           properties: { sog: 0, cog: 10, timestampExternal: 1700000000000 },
         },
       ],
-    }
+    },
   )
   assert.equal(p.details.Speed, '0 kt')
   assert.equal(p.details.MMSI, 123456789)
@@ -92,7 +92,7 @@ test('Radar only accepts documented tile paths', async () => {
   const f = { time: 1700000000, path: '/v2/radar/1700000000' }
   assert.deepEqual(
     await run({ layer: 'radar' }, { radar: { past: [f, { path: '//unknown' }] } }),
-    [f]
+    [f],
   )
 })
 test('Large catalogues are paginated for serverless response limits', async () => {
@@ -161,4 +161,65 @@ test('Local HTTP entry point serves assets, limits methods and handles bad reque
   ]) {
     assert.equal((await fetch('http://127.0.0.1:3047' + route, { method })).status, code)
   }
+})
+
+import { cluster } from '../public/signals.js'
+import { cityMatches, orbitalCSV } from '../lib/catalogues.mjs'
+import { nearestAirport } from '../public/directory.js'
+
+test('World zoom retains mixed and co-located markers across adjacent grid cells', () => {
+  const items = [
+    { x: 31, kind: 'radio' },
+    { x: 34, kind: 'flights' },
+    { x: 31, kind: 'cameras' },
+    { x: 133, kind: 'ships' },
+  ]
+  const groups = cluster(items, (p) => [p.x, 32], 150, 100)
+  assert.equal(groups.length, 2)
+  assert.deepEqual(
+    groups.flatMap((g) => g.members),
+    items,
+  )
+})
+test('City autocomplete ranks Zürich and supports country codes and accents', () => {
+  assert.equal(cityMatches('Zurich')[0].name, 'Zürich')
+  assert.equal(cityMatches('Zürich, CH')[0].zone, 'Europe/Zurich')
+  assert.equal(cityMatches('Tokyo')[0].zone, 'Asia/Tokyo')
+})
+test('Active CSV retains comma-bearing names and six digit NORAD identifiers', () => {
+  const data = orbitalCSV(
+    'OBJECT_NAME,EPOCH,NORAD_CAT_ID\r\n"Test, object",2026-12-08T00:00:00,101111\r\n',
+  )
+  assert.equal(data[0].OBJECT_NAME, 'Test, object')
+  assert.equal(data[0].NORAD_CAT_ID, '101111')
+})
+test('Flight details link the thumbnail to its publisher and preserve route endpoints', async () => {
+  const flight = await run(
+    { layer: 'flight', hex: '3c0ca3', call: 'TUI56M' },
+    {
+      response: {
+        aircraft: {
+          url_photo_thumbnail:
+            'https://airport-data.com/images/aircraft/thumbnails/001/672/001672324.jpg',
+        },
+        flightroute: { origin: { icao_code: 'EDDL' }, destination: { icao_code: 'GCLP' } },
+      },
+    },
+  )
+  assert.equal(flight.route.from, 'EDDL')
+  assert.equal(flight.route.to, 'GCLP')
+  assert.equal(flight.credit, 'https://airport-data.com/aircraft/photo/001672324')
+})
+test('Photo and flight identifiers must match the selected catalogue', async () => {
+  for (const q of [
+    { layer: 'photo', kind: 'ships', id: '1234' },
+    { layer: 'photo', kind: 'invalid', id: '25544' },
+    { layer: 'flight', hex: 'invalid' },
+  ])
+    await assert.rejects(run(q, {}), RangeError)
+})
+test('Airport lookup crosses the date line and avoids unrelated distant airports', () => {
+  const airport = { lat: 1, lon: 179.8 }
+  assert.equal(nearestAirport({ lat: 1, lon: -179.8 }, [airport]), airport)
+  assert.equal(nearestAirport({ lat: 10, lon: 10 }, [airport]), null)
 })
