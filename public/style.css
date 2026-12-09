@@ -812,3 +812,7 @@ footer {
     bottom: 20px;
   }
 }
+#panel a,#inside a {color:#79e2ea}
+#inside>h3 {font-size:clamp(1.35rem,2vw,1.8rem);line-height:1.15;letter-spacing:-.03em}
+#inside dl {padding:.75rem;background:#13232d;border-radius:10px}
+#inside .station-logo {width:64px;height:64px;object-fit:contain;border-radius:10px}
