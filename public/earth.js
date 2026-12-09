@@ -5,7 +5,11 @@ function loadRenderer() {
     const script = document.createElement('script')
     script.src = '/vendor/maplibre/maplibre-gl-csp.js'
     script.onload = () => resolve(window.maplibregl)
-    script.onerror = reject
+    script.onerror = (error) => {
+      engine = undefined
+      script.remove()
+      reject(error)
+    }
     document.head.append(script)
   }))
 }
