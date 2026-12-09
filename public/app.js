@@ -1,3 +1,5 @@
+import {plausibleEndpoints} from './routes.js'
+import {receiver} from './receiver.js'
 import { aircraftCanvas, estimate } from './traffic.js'
 import { createEarth } from './earth.js'
 import { cameraPlayer } from './media.js'
@@ -689,10 +691,14 @@ function showRoute(p, r, body) {
     const a = airportList.find((a) => a.details.ICAO === code)
     return r.endpoints?.[i] || (a ? [a.lat, a.lon] : null)
   })
-  if (!ends[1]) return
+  if (!ends.every(Boolean)) return
+  if (!plausibleEndpoints(p,...ends)) {
+    el('p','Callsign match is inconsistent with this position. Showing observed track only.',body)
+    return
+  }
   selectedFlight.ends = ends
   selectedFlight.codes = [r.from, r.to]
-  el('p', 'Amber dashes estimate the route. Cyan shows received positions.', body)
+  el('p', 'Amber connects the airports matched to this callsign. Cyan follows received positions. Filed waypoints are unavailable.', body)
   button('Fit route', body, () => {
     if (selectedFlight.follow) selectedFlight.followButton.click()
     const plane = selectedFlight.latest
@@ -764,16 +770,7 @@ function fields(parent, data) {
 }
 function airportAudio(body, code) {
   if (!/^[A-Z]{4}$/.test(code)) return
-  const channel = licensedAudio[code]
-  link(body, 'Check ' + code + ' tower feeds on LiveATC', 'https://www.liveatc.net/search/?icao=' + code)
-  el('small', code, body)
-  if (channel?.url?.startsWith('https://')) {
-    el('p', channel.credit, body)
-    const audio = el('audio', null, body)
-    audio.controls = true
-    audio.preload = 'none'
-    audio.src = channel.url
-  }
+  receiver(body,code,licensedAudio[code])
 }
 async function flightCard(p, body, preview, id) {
   const card = el('section', null, body)
@@ -789,18 +786,25 @@ async function flightCard(p, body, preview, id) {
     const data = await api('flight', { hex: p.details.ICAO, call: p.details.Callsign || '' })
     if (detailId !== id) return
     card.replaceChildren()
-    if (data.photo) {
+    const showPhoto=(photo,credit,retry)=>{
       const img = new Image()
+      img.onerror=retry || null
       img.alt = p.details.Registration || p.name
       img.onload = () => {
         if (detailId === id) {
           preview.replaceChildren()
-          const a = link(preview, 'Airport-Data.com ↗', data.credit)
+          const a = link(preview, 'Aircraft photo · Airport-Data.com', credit)
           a.prepend(img)
         }
       }
-      img.src = data.photo
+      img.src = photo
     }
+    const alternate=async()=>{
+      const result=await api('aircraft-photo',{hex:p.details.ICAO}).catch(()=>null)
+      if(detailId===id && result?.photo && result.photo!==data.photo) showPhoto(result.photo,result.credit)
+    }
+    if(data.photo) showPhoto(data.photo,data.credit,alternate)
+    else alternate()
     if (data.route) {
       const r = data.route
       el('h3', r.from + ' → ' + r.to, card)
@@ -855,7 +859,7 @@ function inspect(p) {
     if (!rows.atc.length) el('small', 'No tower audio configured', strip)
     updatePlane()
   }
-  if(p.publisher) link(body,'Open camera on publisher site',p.publisher)
+
   if(p.kind==='radio' && p.logo) {
     const logo = el('img',null,body)
     logo.className='station-logo'
@@ -864,13 +868,11 @@ function inspect(p) {
     logo.onerror=()=>logo.remove()
     logo.src=p.logo
   }
-  if (p.image) disposeMedia = cameraPlayer(body, p)
+  if (p.image || p.publisher || p.youtube) disposeMedia = cameraPlayer(body, p)
   let preview
   if (['flights', 'ships', 'satellites'].includes(p.kind)) {
     preview = el('div', null, body)
-    const art = el('div', null, preview)
-    art.className = 'model ' + p.kind
-    el('small', 'Category illustration', preview)
+
   }
   if (p.kind === 'flights') flightCard(p, body, preview, id)
   if ((p.kind === 'ships' && p.details.MMSI) || p.kind === 'satellites') {

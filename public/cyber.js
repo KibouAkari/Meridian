@@ -21,7 +21,45 @@ load('exploited','kev',data=>{
   el('kev').textContent=data.total+' entries · '+data.ransomware+' with known ransomware use · '+data.date.slice(0,10)
   list('recent',data.recent.map(v=>v.date+' · '+v.id+' · '+v.name))
 })
-load('ransomware','coverage',data=>{
-  el('coverage').textContent='Ranked by appearances in the latest '+data.total+' published claims from Ransomware.live. Claims can be delayed or disputed.'
-  list('groups',data.groups.map(([group,n])=>group+' · '+n))
-})
+const svg=document.getElementById('geography'), ns='http://www.w3.org/2000/svg'
+const names=new Intl.DisplayNames(['en'],{type:'region'})
+const norm=s=>s.toLowerCase().replace(/^united states of america$/,'united states').replace(/[^a-z]/g,'')
+async function getFile(name){const r=await fetch(name);if(!r.ok)throw Error();return r.json()}
+const atlas=await getFile('/world.json')
+function drawMap(counts){
+  svg.replaceChildren()
+  el('country-detail').textContent='Select a highlighted country for its count.'
+  for(const f of atlas.features){
+    const polygons=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates
+    const shape=document.createElementNS(ns,'path')
+    shape.setAttribute('d',polygons.flatMap(poly=>poly.map(ring=>ring.map(([x,y],i)=>(i?'L':'M')+(360+x*2).toFixed(1)+' '+(180-y*2).toFixed(1)).join('')+'Z')).join(''))
+    const name=f.properties.name,count=counts.get(norm(name)) || 0
+    shape.setAttribute('fill',count?'hsl(22 87% '+Math.min(72,35+Math.log2(count+1)*5)+'%)':'#233a49')
+    if(count){
+      const label=name+' · '+count.toLocaleString()+' reports'
+      shape.setAttribute('tabindex','0');shape.setAttribute('aria-label',label)
+      const select=()=>{el('country-detail').textContent=label}
+      shape.onclick=shape.onfocus=select
+      const title=document.createElementNS(ns,'title');title.textContent=label;shape.append(title)
+    }
+    svg.append(shape)
+  }
+}
+async function refresh(){
+  try{
+    const data=await getFile('/api/feed?layer=ransomware')
+    list('groups',data.groups.map(([group,n])=>group+' · '+n))
+    el('coverage').textContent=data.total+' published claims discovered over the past 30 days.'
+    if(!data.countries.length)throw Error()
+    drawMap(new Map(data.countries.map(([code,n])=>[norm(names.of(code)),n])))
+    el('map-status').textContent='Reported victim countries · latest discovery '+data.latest.slice(0,10)
+  }catch{
+    if(!el('coverage').textContent.includes('past 30 days'))el('coverage').textContent='Recent claims unavailable.'
+    else el('coverage').textContent+=' · geographic refresh unavailable'
+    const archive=await getFile('/incidents.json')
+    drawMap(new Map(archive.map(([, ,name,months])=>[norm(name),months.reduce((a,b)=>a+b,0)])))
+    el('map-status').textContent='Historical reports · January to October 2026 · University of Maryland. Recent geographic data unavailable.'
+  }
+}
+await refresh()
+setInterval(()=>{if(!document.hidden)refresh().catch(()=>{})},1800000)

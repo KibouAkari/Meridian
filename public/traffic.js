@@ -80,7 +80,7 @@ export function aircraftCanvas(canvas) {
       if (selection.ends) {
         const [origin, destination] = selection.ends
         line(
-          routeLine([origin, [pos.lat, pos.lon], destination].filter(Boolean)),
+          routeLine([origin, destination]),
           '#ffb661',
           [6, 5],
         )

@@ -1,8 +1,18 @@
-<img src="public/meridian.png" width="132" alt="Meridian eye with Earth as the pupil">
+<img src="public/meridian-logo.webp" width="132" alt="Meridian globe, radio tower, satellite and aircraft">
 
 # Meridian
 
 An interactive Earth atlas with a textured globe, street search, dated satellite imagery and independently selectable feeds. The launch view works with its bundled geography even when providers are offline. Zooming past the local overview loads a tiled globe with place, road and water labels. Select **3D** to tilt terrain and see buildings where mapped. Current activity comes from the individual layers.
+
+## Explore
+
+[Atlas](https://meridian-two-vert.vercel.app/) · [Camera directory](https://meridian-two-vert.vercel.app/cameras.html) · [Airport receivers](https://meridian-two-vert.vercel.app/receivers.html) · [Cyber overview](https://meridian-two-vert.vercel.app/cyber.html)
+
+Camera cards preview operator snapshots or open embedded publisher players. **Working now** means this browser successfully loaded an image in the past fifteen minutes. The timestamp records receipt, not the camera exposure time. Cross-origin players cannot confirm individual frames.
+
+The cyber map groups published claims by reported victim country and displays its reporting period. During a provider outage it labels the historical edition. It does not infer network attack paths. Airport audio requires an operator-approved HTTPS receiver in `public/licensed-audio.js`. Playback status records checks on this device.
+
+[Contributing](CONTRIBUTING.md) · [Source register](docs/SOURCES.md) · [Verification notes](docs/VERIFICATION.md)
 
 ## Run locally
 
@@ -37,7 +47,7 @@ Open <http://127.0.0.1:3000>. Use `npm test` for the offline regression suite. L
 | Aircraft | Regional ADS-B reports with callsign, registration, type, barometric altitude, speed, track and report time when provided | Approximately 250 nautical miles around the rounded centre. Reception, aircraft equipment and provider rules affect coverage. No airline schedule or booking data. |
 | Vessels | Finland AIS plus NYC Ferry and Boston MBTA ferry reports. Optional AISStream receiver | Worldwide-capable mode needs your AISStream key and a running relay. Coverage depends on receivers and configured areas. |
 | Satellites and ISS | Active, bright, station, weather, science, GPS, Galileo and Starlink GP catalogues, SGP4 positions, predicted orbit, object epoch and NORAD ID | CelesTrak availability. Predicted positions depend on element age. |
-| Cameras | 40,919 indexed views including Japan, Hong Kong, Europe, southern Africa, North America and Oceania, plus Singapore and optional Windy | An individual district can request a refreshed feed. Windy requires an API key. Inventory and online status vary. No fixed camera count is claimed. |
+| Cameras | 126,866 indexed listings including Japan, Hong Kong, Europe, southern Africa, North America and Oceania, plus Singapore and optional Windy | An individual district can request a refreshed feed. Windy requires an API key. Inventory and online status vary. No fixed camera count is claimed. |
 | Broadcast radio | Country browser, name search, native HTTPS player and map points where coordinates exist | Up to twenty pages of 5,000 candidates per query before filtering. Stations may go offline or use unsupported codecs. |
 | ATC and ISS audio | 7,829 searchable airports, configured channel markers and scheduled ARISS contacts | In-app audio is available when you supply a permitted public stream in `public/licensed-audio.js`. No continuous ISS voice feed is supplied. |
 
@@ -63,7 +73,7 @@ It listens on loopback port 4010 by default. For the local app, set `AIS_RELAY_U
 
 ## Media and data
 
-The airport directory is a location index. A listed airport may have no public receiver. For permitted broadcasts, add a public HTTPS URL and publisher credit to the ICAO entry in `public/licensed-audio.js`. Only use feeds approved for this use. Radio and camera players contact their respective publishers when opened. The stock illustrations are generated category examples. Source photography is linked to the publisher.
+The airport directory is a location index. A listed airport may have no public receiver. For permitted broadcasts, add a public HTTPS URL and publisher credit to the ICAO entry in `public/licensed-audio.js`. Only use feeds approved for this use. Radio and camera players contact their respective publishers when opened. Aircraft and vessel photos appear when a provider returns a matching image. Source photography is linked to the publisher.
 
 ## Project layout
 

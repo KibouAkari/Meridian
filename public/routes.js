@@ -34,3 +34,14 @@ export function routeLine(points) {
   }
   return line
 }
+
+// Triangle excess tolerates ordinary diversions while hiding unrelated callsign matches.
+export function plausibleEndpoints(plane, start, end) {
+  const distance=([a,b],[c,d])=>{
+    const rad=Math.PI/180
+    const h=Math.sin((c-a)*rad/2)**2 + Math.cos(a*rad)*Math.cos(c*rad)*Math.sin((d-b)*rad/2)**2
+    return 6371*2*Math.asin(Math.min(1,Math.sqrt(h)))
+  }
+  const here=[plane.lat,plane.lon],direct=distance(start,end)
+  return distance(start,here)+distance(here,end)-direct <= Math.max(150,direct*0.2)
+}

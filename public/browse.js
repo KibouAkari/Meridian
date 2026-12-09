@@ -1,3 +1,4 @@
+import {check,record,working} from './health.js'
 import {cameraDirectory,publicNetworks,publisherDirectory} from './directory.js'
 import {cameraPlayer} from './media.js'
 const $ = id => document.getElementById(id)
@@ -17,13 +18,19 @@ let matches=[], offset=0, dispose
 function page(){
   const chunk = document.createDocumentFragment()
   for(const p of matches.slice(offset,offset+36)){
-    const card=document.createElement('article'), h=document.createElement('h2'), subtitle=document.createElement('p'), control=document.createElement(p.image?'button':'a')
+    const card=document.createElement('article'), h=document.createElement('h2'), subtitle=document.createElement('p'), control=document.createElement('button')
     h.textContent=p.name
     subtitle.textContent=[p.details?.City || p.details?.Place,p.details?.Country,p.source].filter(Boolean).join(' · ')
     if(p.image){
-      control.textContent='View camera'
-      control.onclick=()=>{dispose?.();const box=document.createElement('div');card.append(box);const stop=cameraPlayer(box,p);dispose=()=>{stop();box.remove();dispose=null}}
-    }else{control.textContent='Open publisher';control.href=p.publisher;control.target='_blank';control.rel='noopener noreferrer'}
+      const img=new Image();img.loading='lazy';img.alt=p.name;img.referrerPolicy='no-referrer'
+      const hint=document.createElement('small')
+      const show=()=>{const last=check(p.image)?.last;hint.textContent=last?'Last frame loaded '+new Date(last).toLocaleString():'No frame checked here'}
+      img.onload=()=>{record(p.image,true);show()}
+      img.onerror=()=>{record(p.image,false);img.hidden=true;show()}
+      show();img.src=p.image;card.append(img,hint)
+    }
+    control.textContent=p.youtube || !p.image?'Open player':'View camera'
+    control.onclick=()=>{dispose?.();const box=document.createElement('div');card.append(box);const stop=cameraPlayer(box,p);dispose=()=>{stop();box.remove();dispose=null}}
     card.append(h,subtitle,control);chunk.append(card)
   }
   $('cards').append(chunk);offset+=36;$('more').hidden=offset>=matches.length
@@ -31,7 +38,7 @@ function page(){
 function filter(){
   dispose?.()
   const city=fold($('city').value.trim()),name=fold($('name').value.trim())
-  matches=rows.filter(p=>(!$('country').value || p.details?.Country===$('country').value) &&
+  matches=rows.filter(p=>(!$('working').checked || working(p.image)) && (!$('country').value || p.details?.Country===$('country').value) &&
     (!city || fold([p.details?.City,p.details?.Place,p.name].join(' ')).includes(city)) &&
     (!name || fold(p.name+' '+p.source).includes(name)))
   offset=0;$('cards').replaceChildren()
