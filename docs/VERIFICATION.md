@@ -1,4 +1,4 @@
-<img src="../public/meridian.png" width="56" alt="Meridian">
+<img src="../public/meridian.png" width="96" alt="Meridian">
 
 # Verification and operational limits
 
@@ -19,9 +19,9 @@ A second browser run at both widths used local provider fixtures and the real se
 | Browser content | Provider titles and metadata use text nodes. Camera URLs must match approved HTTPS origins. External links have opener isolation. The content security policy limits scripts, workers, frames, image origins and API connections. Radio playback contacts the selected third party directly. |
 | Local files | The server serves the public directory and the API. The regression suite confirms a server-side module is unavailable over HTTP. |
 | Identity and storage | Public read-only viewer. No login, database, uploads, account history or tracking scripts. Providers still receive relevant requests; a direct media request reveals the listener or viewer IP to its host. Hosting access logs may contain search queries and locations. |
-| Dependencies | Three bundled browser libraries, local licence notices, zero runtime npm dependencies. This is a scoped source review, not an independent audit or continuous vulnerability monitor. |
+| Dependencies | Bundled libraries plus pinned MapLibre and GTFS Realtime packages with a committed lockfile. This is a scoped source review, not an independent audit or continuous vulnerability monitor. |
 
-## December 9 update
+## Earlier December 9 baseline
 
 An integration run using live upstream responses loaded 6,543 camera entries, 471 nearby aircraft, 713 Finnish vessel reports, 16,914 propagated positions and 3,226 station entries. These counts depend on the selected area, time and providers. London image and MP4 retrieval, a Finnish snapshot, an aircraft thumbnail, flight routes and ISS image metadata were checked separately. No claim is made that all individual streams work. The original production search ranked a small US town ahead of Zürich. GeoNames now ranks exact matches by population. The active catalogue uses CSV after the JSON endpoint returned an error.
 
@@ -48,3 +48,9 @@ Before the expanded catalogues and artwork, initial local assets totalled approx
 The local runtime and adapters were exercised without live credentials. Provider documentation and sample payloads were compared during development. The build executor could not reach all live provider endpoints directly. Vercel, the licensed streams, a keyed Windy account and a real AISStream subscription were not acceptance-tested.
 
 After importing the repository, check the normal user actions in README on the actual deployment. Record the provider timestamp for one flight and ship; open one California image and its publisher link; request a street, weather, radar frame and imagery date; inspect ISS altitude and ground track; and play a station in the browsers you intend to support. If a feed is unavailable, check its status, credentials, quota and the deployment's egress before treating an empty map as an absence of activity.
+
+## Tiled globe release checks
+
+24 offline tests cover the original cases plus hashed radar paths, hourly weather, radio pagination, date-line routes, ferry outages and catalogue integrity. Desktop and mobile Chromium runs used controlled flight and satellite responses and exercised route fitting, camera selection, ISS orbit display, search and grouped dots. A separate software WebGL run used actual provider tiles around Lugano. Tile latency and graphics performance depend on hardware and provider availability.
+
+The December 9 integration sample returned 8 Singapore views in addition to 8,393 bundled entries, 19,087 unique HTTPS radio records across six pages, 517 regional aircraft reports around Zürich, 705 Finnish AIS records, 38 ferry reports, 13 radar frames and 125 recent-launch orbital records. The recent-launch catalogue overlaps active satellites. These are directory or feed counts. Individual streams were not exhaustively tested. No licensed tower channel or credentialed wide-area feed was available to test.

@@ -1,6 +1,8 @@
+import { routeLine } from './routes.js'
+import { createEarth } from './earth.js'
 import { cameraPlayer } from './media.js'
 import { signalCanvas } from './signals.js'
-import { airport, airportURL, catalogue, cameraDirectory, nearestAirport } from './directory.js'
+import { airport, catalogue, cameraDirectory, nearestAirport } from './directory.js'
 import { globe } from './globe.js'
 import { licensedAudio } from './licensed-audio.js'
 import { specs, places, directory } from './catalog.js'
@@ -23,7 +25,12 @@ const enabled = new Set(['cameras', 'flights']),
   pending = {},
   controls = {},
   timers = {}
-let mode = 'globe',
+let earth,
+  earthPending,
+  earthVersion = 0,
+  earthPoints = [],
+  projectionFrame,
+  mode = 'globe',
   lat = 46,
   lon = 9,
   view = 'World overview',
@@ -90,6 +97,11 @@ function draw() {
       return
     }
 
+    if (mode === 'earth') {
+      earthPoints = points
+      reproject()
+      return
+    }
     labels.clearLayers()
     const b = map.getBounds().pad(0.05),
       bins = new Set(),
@@ -106,11 +118,15 @@ function draw() {
           }).addTo(labels)
         }
       }
-    mapSignals.render(points, (p) => {
-      const lng = +p.lon + 360 * Math.round((map.getCenter().lng - p.lon) / 360)
-      const xy = map.latLngToContainerPoint([p.lat, lng])
-      return [xy.x, xy.y]
-    })
+    mapSignals.render(
+      points,
+      (p) => {
+        const lng = +p.lon + 360 * Math.round((map.getCenter().lng - p.lon) / 360)
+        const xy = map.latLngToContainerPoint([p.lat, lng])
+        return [xy.x, xy.y]
+      },
+      z,
+    )
   })
 }
 function choose(members, globalList = false) {
@@ -124,12 +140,12 @@ function choose(members, globalList = false) {
   if (!globalList)
     button('Zoom here', body, () => {
       closeDetail()
-      if (mode === 'globe' && globeView.zoom < 9) {
+      if (mode === 'earth') {
+        earth.map.easeTo({ center: [first.lon, first.lat], zoom: earth.map.getZoom() + 2 })
+      } else if (mode === 'globe') {
         lat = first.lat
         lon = first.lon
-        globeView.zoom *= 2.5
-        globeView.center(lat, lon)
-        moved()
+        openEarth(5)
       } else go(first.name, first.lat, first.lon, Math.min(19, Math.max(8, map.getZoom() + 2)))
     })
   const filter = el('select', null, body)
@@ -213,11 +229,90 @@ function basemap() {
   }
   draw()
 }
-function setMode(next, z = map.getZoom()) {
+function reproject() {
+  if (mode !== 'earth' || projectionFrame) return
+  projectionFrame = requestAnimationFrame(() => {
+    projectionFrame = 0
+    if (mode === 'earth') mapSignals.render(earthPoints, earth.project, earth.map.getZoom() + 1)
+  })
+}
+async function openEarth(zoom, tilted = false) {
+  const request = ++earthVersion
+  status('Loading satellite tiles…')
+  try {
+    earthPending ??= createEarth(
+      [lon, lat],
+      zoom,
+      reproject,
+      (c, z) => {
+        if (mode !== 'earth') return
+        lat = c.lat
+        lon = c.lng
+        if (z > 4 && view === 'World overview') view = 'Satellite imagery'
+        if (z < 0.7) {
+          globeView.zoom = 1
+          setMode('globe')
+        }
+        moved()
+      },
+      (event, c) => {
+        const group = mapSignals.hit(event)
+        if (group) choose(group)
+        else
+          inspect({
+            name: 'Selected location',
+            lat: c.lat,
+            lon: c.lng,
+            source: 'Earth coordinates',
+          })
+      },
+      () => {
+        if (mode === 'earth') status('Some tiles are unavailable · Map opens street view')
+      },
+    )
+    earth = await earthPending
+    if (request !== earthVersion) return
+    if (enabled.has('radar')) toggle('radar', false)
+    mode = 'earth'
+    $('map').hidden = $('maptools').hidden = $('globe').hidden = true
+    $('earth').hidden = $('mapSignals').hidden = false
+    $('mapSignals').style.visibility = 'visible'
+    $('mapMode').setAttribute('aria-pressed', false)
+    $('globeMode').setAttribute('aria-pressed', true)
+    $('tilt').setAttribute('aria-pressed', tilted)
+    const target = [lon, lat]
+    earth.map.resize()
+    earth.map.jumpTo({ center: target, zoom, pitch: 0, bearing: 0 })
+    const adjust = () => {
+      if (mode === 'earth' && request === earthVersion)
+        earth.tilt($('tilt').getAttribute('aria-pressed') === 'true')
+    }
+    if (earth.map.getLayer('structures')) adjust()
+    else earth.map.once('load', adjust)
+    $('credit').textContent = 'Sentinel 2024 · EOX · OpenFreeMap · swisstopo'
+    status('Scroll to zoom · 3D tilts the terrain')
+    moved()
+  } catch {
+    earthPending = null
+    if (request !== earthVersion) return
+    $('base').value = 'street'
+    setMode('map', Math.round(zoom + 1))
+    status('3D unavailable · street view enabled')
+  }
+}
+function setMode(
+  next,
+  z = mode === 'earth' ? Math.round(earth.map.getZoom() + 1) : map.getZoom(),
+) {
+  earthVersion++
+  $('earth').hidden = true
+  $('tilt').setAttribute('aria-pressed', false)
+
   mode = next
   const flat = mode === 'map'
   $('mapSignals').hidden = $('map').hidden = $('maptools').hidden = !flat
   $('globe').hidden = flat
+  if (!flat) globeView.zoom = Math.min(1.6, globeView.zoom)
   $('mapMode').setAttribute('aria-pressed', flat)
   $('globeMode').setAttribute('aria-pressed', !flat)
   if (flat) {
@@ -240,7 +335,9 @@ function go(name, a, b, z) {
   lat = +a
   lon = +b
   view = name
-  setMode('map', z)
+  if (mode === 'earth' && z >= 8)
+    openEarth(z - 1, $('tilt').getAttribute('aria-pressed') === 'true')
+  else setMode('map', z)
   $('panel').classList.remove('open')
   $('mobileLayers').setAttribute('aria-expanded', 'false')
 }
@@ -252,6 +349,7 @@ function moved() {
   }
   caption()
   draw()
+  if (enabled.has('radar')) scheduleWeather()
   for (const k of ['flights', 'ships', ...(worldcams ? ['cameras'] : [])])
     if (enabled.has(k)) {
       clearTimeout(timers[k])
@@ -274,9 +372,28 @@ map.on('click', (e) => {
     source: 'Map coordinates',
   })
 })
-$('globeMode').onclick = () => setMode('globe')
-$('mapMode').onclick = () => setMode('map')
-$('base').onchange = basemap
+$('globeMode').onclick = () =>
+  mode === 'map'
+    ? openEarth(Math.max(1, map.getZoom() - 1))
+    : mode === 'earth'
+      ? openEarth(earth.map.getZoom())
+      : setMode('globe')
+$('tilt').onclick = () => {
+  const on = $('tilt').getAttribute('aria-pressed') !== 'true'
+  if (mode === 'earth') {
+    earth.tilt(on)
+    $('tilt').setAttribute('aria-pressed', on)
+  } else openEarth(mode === 'map' ? Math.max(1, map.getZoom() - 1) : 4, on)
+}
+$('mapMode').onclick = () => {
+  if (mode === 'earth' && $('base').value === 'atlas') $('base').value = 'street'
+  setMode('map')
+}
+$('base').onchange = () => {
+  if ($('base').value !== 'earth') return basemap()
+  $('base').value = 'street'
+  openEarth(Math.max(1, map.getZoom() - 1))
+}
 let zoomTimer
 function zoomGlobe(factor, anchor) {
   const before = globeView.zoom
@@ -285,6 +402,10 @@ function zoomGlobe(factor, anchor) {
     const amount = 1 - before / globeView.zoom
     lat = Math.max(-89, Math.min(89, lat + (anchor[0] - lat) * amount))
     lon = ((lon + (((anchor[1] - lon + 540) % 360) - 180) * amount + 540) % 360) - 180
+  }
+  if (globeView.zoom >= 1.75) {
+    openEarth(Math.max(1.3, Math.log2((globeView.radius * 2 * Math.PI) / 512)))
+    return
   }
   globeView.center(lat, lon, true)
   caption()
@@ -296,8 +417,10 @@ function zoomGlobe(factor, anchor) {
     }
   }, 135)
 }
-$('plus').onclick = () => (mode === 'globe' ? zoomGlobe(1.6) : map.zoomIn())
-$('minus').onclick = () => (mode === 'globe' ? zoomGlobe(1 / 1.6) : map.zoomOut())
+$('plus').onclick = () =>
+  mode === 'globe' ? zoomGlobe(1.6) : mode === 'earth' ? earth.map.zoomIn() : map.zoomIn()
+$('minus').onclick = () =>
+  mode === 'globe' ? zoomGlobe(1 / 1.6) : mode === 'earth' ? earth.map.zoomOut() : map.zoomOut()
 $('home').onclick = () => {
   globeView.zoom = 1
   cityPin.clearLayers()
@@ -402,7 +525,10 @@ surface.onkeydown = (e) => {
 }
 addEventListener('resize', () => {
   if (mode === 'globe') globeView.center(lat, lon)
-  else {
+  else if (mode === 'earth') {
+    earth.map.resize()
+    draw()
+  } else {
     map.invalidateSize()
     draw()
   }
@@ -414,8 +540,96 @@ async function api(layer, params = {}) {
   if (!res.ok) throw Error('Source unavailable')
   return res.json()
 }
+let flightLayer, selectedFlight
+const historyByPlane = new Map()
+function collectPositions(reports) {
+  const now = Date.now()
+  for (const [id, points] of historyByPlane)
+    if (now - points.at(-1).time > 600000) historyByPlane.delete(id)
+  for (const p of reports) {
+    const key = p.details.ICAO
+    if (!key) continue
+    const list = historyByPlane.get(key) || []
+    list.push({ time: now, pos: [p.lat, p.lon] })
+    historyByPlane.set(key, list.slice(-40))
+    if (selectedFlight?.key === key) selectedFlight.refresh(p, false)
+  }
+}
+function showRoute(p, r, body) {
+  const ends = [r.from, r.to].map((code, i) => {
+    const a = airportList.find((a) => a.details.ICAO === code)
+    return r.endpoints?.[i] || (a ? [a.lat, a.lon] : null)
+  })
+  if (!ends[1]) return
+  let latest = p
+  const refresh = (plane, fit) => {
+    latest = plane
+    selectedFlight.lat = plane.lat
+    selectedFlight.lon = plane.lon
+    if (fit) {
+      if ($('base').value === 'atlas') $('base').value = 'street'
+      setMode('map')
+    }
+    if (flightLayer) map.removeLayer(flightLayer)
+    flightLayer = L.layerGroup().addTo(map)
+    const here = routeLine([ends[0], [plane.lat, plane.lon]].filter(Boolean)).at(-1)
+    L.circleMarker(here, {
+      radius: 10,
+      weight: 2,
+      color: '#133346',
+      fillColor: '#ffa960',
+      fillOpacity: 0.75,
+      interactive: false,
+    }).addTo(flightLayer)
+    const line = routeLine([ends[0], here, ends[1]].filter(Boolean))
+    const path = L.polyline(line, {
+      color: '#bc671d',
+      weight: 3,
+      dashArray: '7 7',
+      interactive: false,
+    }).addTo(flightLayer)
+    const trail = historyByPlane.get(p.details.ICAO) || []
+    const observed = trail.length > 1 ? routeLine(trail.map((x) => x.pos)) : []
+    const offset = observed.length
+      ? 360 * Math.round((here[1] - observed.at(-1)[1]) / 360)
+      : 0
+    if (observed.length)
+      L.polyline(observed.map(([lat, lon]) => [lat, lon + offset]), {
+        color: '#1474b8',
+        weight: 4,
+        interactive: false,
+      }).addTo(flightLayer)
+    for (const [coord, code] of [
+      [ends[0] && line[0], r.from],
+      [line.at(-1), r.to],
+    ]) {
+      if (!coord) continue
+      L.circleMarker(coord, { radius: 5, fillOpacity: 1, color: '#11202c', fillColor: '#5ce4ee' })
+        .bindTooltip(el('span', code), { permanent: true })
+        .addTo(flightLayer)
+    }
+    if (fit)
+      map.fitBounds(path.getBounds(), {
+        maxZoom: 10,
+        paddingTopLeft: [35, 70],
+        paddingBottomRight: innerWidth > 760 ? [385, 65] : [35, 250],
+        animate: false,
+      })
+  }
+  selectedFlight = { key: p.details.ICAO, refresh }
+  el(
+    'p',
+    'Dashed line · estimated via latest report. Blue trail · positions received while browsing.',
+    body,
+  )
+  button('Fit route', body, () => refresh(latest, true))
+  refresh(p, true)
+}
 let track
 function closeDetail() {
+  selectedFlight = null
+  if (flightLayer) map.removeLayer(flightLayer)
+  flightLayer = null
   disposeMedia?.()
   disposeMedia = null
   for (const player of $('inside').querySelectorAll('audio')) {
@@ -450,7 +664,8 @@ function fields(parent, data) {
 function airportAudio(body, code) {
   if (!/^[A-Z]{4}$/.test(code)) return
   const channel = licensedAudio[code]
-  link(body, code + ' · LiveATC ↗', airportURL(code))
+  if (!channel?.url?.startsWith('https://')) return
+  el('small', code, body)
   if (channel?.url?.startsWith('https://')) {
     el('p', channel.credit, body)
     const audio = el('audio', null, body)
@@ -463,7 +678,7 @@ async function flightCard(p, body, preview, id) {
   const card = el('section', null, body)
   const channels = el('section', null, body)
   const near = nearestAirport(p, airportList)
-  if (near) {
+  if (near && licensedAudio[near.details.ICAO]) {
     el('small', 'NEARBY AIRPORT AUDIO', channels)
     airportAudio(channels, near.details.ICAO)
   }
@@ -494,7 +709,9 @@ async function flightCard(p, body, preview, id) {
         card,
       )
       el('small', 'CALLSIGN MATCH · ADSBDB', card)
-      el('small', 'ROUTE AIRPORT AUDIO', channels)
+      showRoute(p, r, card)
+      if ([r.from, r.to].some((c) => licensedAudio[c]))
+        el('small', 'ROUTE AIRPORT AUDIO', channels)
       for (const code of new Set([r.from, r.to]))
         if (code !== near?.details.ICAO) airportAudio(channels, code)
     } else el('p', 'No route match for this callsign', card)
@@ -521,7 +738,7 @@ function inspect(p) {
     el('small', 'Category illustration', preview)
   }
   if (p.kind === 'flights') flightCard(p, body, preview, id)
-  if (p.kind === 'ships' || p.kind === 'satellites') {
+  if ((p.kind === 'ships' && p.details.MMSI) || p.kind === 'satellites') {
     api('photo', { kind: p.kind, id: p.details.NORAD || p.details.MMSI })
       .then((data) => {
         if (!data.photo || id !== detailId) return
@@ -577,7 +794,7 @@ function inspect(p) {
       }
     })
   }
-  if (p.link) link(body, p.kind === 'atc' ? 'Open airport feeds ↗' : 'Open camera ↗', p.link)
+  if (p.kind === 'atc' && !audioURL) el('p', 'No authorized audio channel available here.', body)
   if (p.kind === 'satellites')
     button('Show predicted orbit', body, () => {
       go(p.name, p.lat, p.lon, 3)
@@ -604,12 +821,61 @@ function inspect(p) {
         Humidity: data.relative_humidity_2m + '%',
         Precipitation: data.precipitation + ' mm',
       })
+      el('small', 'NEXT 12 HOURS · UTC · OPEN-METEO', body)
+      fields(
+        body,
+        Object.fromEntries(
+          data.forecast
+            .slice(1)
+            .map((h) => [
+              h.time.slice(11, 16),
+              [
+                h.temp + ' °C',
+                h.rain + '% precip.',
+                h.gust + ' km/h gusts',
+                h.code >= 95 ? 'Thunderstorm risk' : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            ]),
+        ),
+      )
     } catch {
       w.textContent = 'Retry weather'
       w.disabled = false
     }
   })
+  if (enabled.has('radar')) w.click()
 }
+let weatherVersion = 0
+function scheduleWeather() {
+  const id = ++weatherVersion
+  clearTimeout(timers.weather)
+  const output = $('forecast')
+  output.hidden = false
+  output.textContent = 'Updating forecast…'
+  timers.weather = setTimeout(async () => {
+    try {
+      const data = await api('weather', { lat, lon })
+      if (weatherVersion !== id) return
+      const storm = data.forecast.find((h) => h.code >= 95)
+      const rain = Math.max(...data.forecast.map((h) => h.rain || 0))
+      output.textContent =
+        'Map centre · ' +
+        data.temperature_2m +
+        ' °C · ' +
+        data.time.slice(11, 16) +
+        ' UTC\n' +
+        (storm
+          ? 'Thunderstorms possible · ' + storm.time.slice(11, 16) + ' UTC'
+          : '12 h · peak rain chance ' + rain + '%') +
+        '  ›'
+    } catch {
+      if (weatherVersion === id) output.textContent = 'Forecast unavailable · retry'
+    }
+  }, 500)
+}
+$('forecast').onclick = () => inspect({ lat, lon, name: 'Map centre', source: 'Open-Meteo' })
 function radarFrame() {
   if (radar) map.removeLayer(radar)
   if (!enabled.has('radar') || !frames.length) return
@@ -624,13 +890,21 @@ function radarFrame() {
 function toggle(k, on) {
   if (on) {
     enabled.add(k)
-    if (k === 'radar') setMode('map')
+    if (k === 'radar') {
+      if ($('base').value === 'atlas') $('base').value = 'street'
+      setMode('map')
+    }
     load(k)
   } else {
     enabled.delete(k)
     versions[k] = (versions[k] || 0) + 1
     pending[k] = false
-    if (k === 'radar' && radar) map.removeLayer(radar)
+    if (k === 'radar') {
+      weatherVersion++
+      clearTimeout(timers.weather)
+      $('forecast').hidden = true
+      if (radar) map.removeLayer(radar)
+    }
     if (k === 'satellites') {
       worker?.terminate()
       worker = null
@@ -650,7 +924,7 @@ async function load(k) {
   const seq = (versions[k] = (versions[k] || 0) + 1)
   pending[k] = true
   if (k === 'atc') {
-    note(k, rows.atc.length.toLocaleString() + ' airport lookups')
+    note(k, rows.atc.length ? rows.atc.length + ' channels' : 'No authorized feeds configured')
     pending[k] = false
     draw()
     return
@@ -660,7 +934,14 @@ async function load(k) {
   try {
     const source = k === 'cameras' && worldcams ? 'worldcams' : k
     const params = {
-      flights: { lat: Math.round(lat), lon: Math.round(lon) },
+      flights: {
+        lat: Math.round(selectedFlight?.lat ?? lat),
+        lon: Math.round(selectedFlight?.lon ?? lon),
+        wide:
+          mode === 'globe' || (mode === 'earth' ? earth.map.getZoom() : map.getZoom()) < 7
+            ? 1
+            : 0,
+      },
       ships: { lat: Math.round(lat), lon: Math.round(lon) },
       worldcams: { lat: Math.round(lat), lon: Math.round(lon) },
       cameras: { district },
@@ -668,7 +949,54 @@ async function load(k) {
       radio: { q: radioTerm },
     }
     let data
-    if (k === 'cameras' && !worldcams && district === 0) {
+    if (k === 'radar') scheduleWeather()
+    if (k === 'cyber') {
+      const records = await catalogue('incidents')
+      if (!here()) return
+      rows.cyber = records.map(([lat, lon, name, months]) => ({
+        lat,
+        lon,
+        name,
+        source: 'University of Maryland · Cyber Events Database',
+        details: {
+          Period: 'Jan – Oct 2026',
+          Events: months.reduce((a, b) => a + b, 0),
+          Location: 'Affected country · aggregate',
+          ...Object.fromEntries(
+            months.map((v, i) => ['Jan Feb Mar Apr May Jun Jul Aug Sep Oct'.split(' ')[i], v]),
+          ),
+        },
+      }))
+      note(k, records.length + ' countries · Jan – Oct 2026')
+      draw()
+      return
+    } else if (k === 'ships') {
+      const sources = await Promise.allSettled([api('ships', params.ships), api('ferries')])
+      if (sources.every((s) => s.status === 'rejected')) throw Error()
+      data = sources.flatMap((s) => s.value || [])
+      if (here() && sources.some((s) => s.status === 'rejected'))
+        status('Partial vessel coverage · one provider unavailable')
+    } else if (k === 'radio') {
+      const stations = new Map()
+      for (let page = 0; page < 6; page++) {
+        let result
+        try {
+          result = await api('radio', { q: radioTerm, page })
+        } catch (e) {
+          if (!page) throw e
+          status('Partial station directory · refresh to retry')
+          break
+        }
+        if (!here()) return
+        for (const station of result.stations)
+          stations.set(station.station || station.audio, station)
+        rows.radio = [...stations.values()]
+        note(k, stations.size.toLocaleString() + ' stations' + (result.more ? ' · loading…' : ''))
+        draw()
+        if (!result.more || document.hidden) break
+      }
+      data = [...stations.values()]
+    } else if (k === 'cameras' && !worldcams && district === 0) {
       cameraIndex ??= cameraDirectory()
       data = await cameraIndex
       if (!here()) return
@@ -721,6 +1049,7 @@ async function load(k) {
       radarFrame()
       if (!frames.length) note(k, 'No radar frames')
     } else {
+      if (k === 'flights') collectPositions(data)
       rows[k] = [...(directory[k] || []), ...data]
       note(
         k,
@@ -834,6 +1163,11 @@ function options(k) {
     select(
       'Catalogue',
       [
+        ['last-30-days', 'Launched in the last 30 days'],
+        ['geo', 'Geostationary'],
+        ['oneweb', 'OneWeb'],
+        ['resource', 'Earth resources'],
+        ['iridium-NEXT', 'Iridium NEXT'],
         ['visual', 'Bright satellites'],
         ['stations', 'Space stations'],
         ['weather', 'Weather'],
@@ -893,26 +1227,13 @@ function options(k) {
         radarFrame()
       },
     )
-  if (k === 'atc') {
-    const f = el('form', null, box),
-      input = el('input', null, f)
-    input.placeholder = 'Airport ICAO, e.g. LSZH'
-    input.maxLength = 4
-    input.pattern = '[A-Za-z]{4}'
-    input.required = true
-    input.setAttribute('aria-label', 'Airport ICAO')
-    el('button', 'Find feeds ↗', f)
-    f.onsubmit = (e) => {
-      e.preventDefault()
-      if (/^[A-Z]{4}$/.test(input.value.toUpperCase()))
-        window.open(
-          'https://www.liveatc.net/search/?icao=' + input.value.toUpperCase(),
-          '_blank',
-          'noopener,noreferrer',
-        )
-    }
-    link(box, 'Browse all airports ↗', 'https://www.liveatc.net/')
-  }
+  if (k === 'atc' && !rows.atc.length) el('p', 'No authorized tower streams are configured.', box)
+  if (k === 'ships')
+    button('Visit New York Harbor', box, () => {
+      go('New York Harbor', 40.7, -74.018, 12)
+      toggle(k, true)
+      $('settings').close()
+    })
   if (k === 'ships')
     button('Visit Gulf of Finland', box, () => {
       go('Gulf of Finland', 60.03, 24.91, 8)
@@ -979,7 +1300,7 @@ function local(term) {
   for (const { properties: p } of countries)
     if (fold(p.name).includes(q))
       hits.push({ ...p, z: 5, detail: 'Country or territory', exact: fold(p.name) === q })
-  if (!enabled.has('atc') && q.length >= 3) {
+  if (q.length >= 3) {
     const a = airportList.find((p) => [p.details.ICAO, p.details.IATA].some((v) => fold(v) === q))
     if (a) hits.push({ ...a, kind: 'atc', detail: a.source, exact: true })
   }
@@ -987,6 +1308,13 @@ function local(term) {
 }
 const box = $('results'),
   input = $('query')
+const fullHint = input.placeholder
+const compactSearch = matchMedia('(max-width: 560px)')
+function updateSearchHint() {
+  input.placeholder = compactSearch.matches ? 'Search…' : fullHint
+}
+compactSearch.addEventListener('change', updateSearchHint)
+updateSearchHint()
 let debounce,
   active = -1
 function dismiss() {
@@ -1002,12 +1330,14 @@ function selectResult(p) {
   const z = p.z || { country: 5, state: 7, city: 12, street: 16, house: 18 }[p.type] || 12
   go(p.name, p.lat, p.lon, z)
   if (p.kind) inspect(p)
-  else {
+  else if (mode === 'earth') {
+    inspect({ ...p, source: p.detail })
+  } else {
     L.circleMarker([p.lat, p.lon], {
       radius: 7,
       color: '#0c1822',
       weight: 3,
-      fillColor: '#ceff7c',
+      fillColor: '#5ce4ee',
       fillOpacity: 1,
       bubblingMouseEvents: false,
     })
@@ -1123,6 +1453,7 @@ fetch('/world.json')
     if (mode === 'map') basemap()
   })
   .catch(() => status('Country catalogue unavailable'))
+globeView.center(lat, lon)
 caption()
 draw()
 load('cameras')
@@ -1130,7 +1461,9 @@ load('flights')
 catalogue('airports')
   .then((data) => {
     airportList = data.map(airport)
-    rows.atc = airportList
+    rows.atc = airportList.filter((a) =>
+      licensedAudio[a.details.ICAO]?.url?.startsWith('https://'),
+    )
     if (enabled.has('atc')) load('atc')
   })
   .catch(() => {

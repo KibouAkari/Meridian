@@ -42,7 +42,7 @@ const paths = {}
 export function signalCanvas(canvas) {
   const ctx = canvas.getContext('2d')
   let groups = []
-  function render(points, project) {
+  function render(points, project, zoom = 1) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
@@ -50,10 +50,7 @@ export function signalCanvas(canvas) {
     canvas.width = Math.round(w * dpr)
     canvas.height = Math.round(h * dpr)
     ctx.scale(dpr, dpr)
-    groups = cluster(points, project, w, h, points.length > 14000 ? (w < 600 ? 44 : 58) : 34)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = 'bold 11px system-ui'
+    groups = cluster(points, project, w, h, Math.max(19, 30 - zoom))
     for (const { x, y, members } of groups) {
       const p = members.find((m) => m.iss) || members[0]
       ctx.save()
@@ -62,30 +59,24 @@ export function signalCanvas(canvas) {
       ctx.strokeStyle = '#07151f'
       ctx.lineWidth = 2.5
       ctx.lineJoin = 'round'
-      if (members.length > 1) {
-        const r = members.length > 99 ? 15 : 12
+      if (!p.iss && (members.length > 1 || zoom < 5 || p.kind === 'cyber')) {
+        const r =
+          p.kind === 'cyber'
+            ? Math.min(10, 3 + Math.log2(1 + p.details.Events))
+            : members.length > 1
+              ? 4.5
+              : 3
         ctx.beginPath()
-        ctx.arc(0, 0, r, 0, Math.PI * 2)
-        ctx.fillStyle = '#0e202eef'
+        ctx.arc(0, 0, r, 0, 2 * Math.PI)
+        ctx.stroke()
         ctx.fill()
-        let start = -Math.PI / 2
-        const colors = new Map()
-        for (const item of members) colors.set(item.color, (colors.get(item.color) || 0) + 1)
-        for (const [color, n] of colors) {
-          const end = start + (2 * Math.PI * n) / members.length
+        if (members.length > 1) {
+          ctx.strokeStyle = p.color
+          ctx.lineWidth = 1
           ctx.beginPath()
-          ctx.arc(0, 0, r, start, end)
-          ctx.strokeStyle = color
-          ctx.lineWidth = 2
+          ctx.arc(0, 0, r + 2.5, 0, 2 * Math.PI)
           ctx.stroke()
-          start = end
         }
-        ctx.fillStyle = '#fff'
-        ctx.fillText(
-          members.length > 999 ? (members.length / 1000).toFixed(1) + 'k' : members.length,
-          0,
-          0.5,
-        )
       } else {
         const heading = parseFloat(p.details?.Track ?? p.details?.Course)
         ctx.rotate(

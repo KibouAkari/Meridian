@@ -223,3 +223,86 @@ test('Airport lookup crosses the date line and avoids unrelated distant airports
   assert.equal(nearestAirport({ lat: 1, lon: -179.8 }, [airport]), airport)
   assert.equal(nearestAirport({ lat: 10, lon: 10 }, [airport]), null)
 })
+
+import { routeLine } from '../public/routes.js'
+test('Estimated route takes the short way across the date line', () => {
+  const line = routeLine([
+    [30, 179],
+    [31, -179],
+    [32, -176],
+  ])
+  assert.ok(Math.abs(line.at(-1)[1] - 184) < 1e-6)
+  assert.ok(line.slice(1).every((p, i) => Math.abs(p[1] - line[i][1]) < 2))
+})
+test('RainViewer accepts current hexadecimal frame IDs and drops foreign paths', async () => {
+  const item = { time: 1796815800, path: '/v2/radar/3d4e117fdbb3' }
+  assert.deepEqual(
+    await run({ layer: 'radar' }, { radar: { past: [item, { path: item.path + '/extra' }] } }),
+    [item],
+  )
+})
+test('Weather retains current conditions and subsequent storm forecast', async () => {
+  const d = await run(
+    { layer: 'weather', lat: 47, lon: 8 },
+    {
+      current: { temperature_2m: 8 },
+      hourly: {
+        time: ['2026-12-09T13:00'],
+        weather_code: [95],
+        temperature_2m: [7],
+        precipitation_probability: [90],
+        wind_gusts_10m: [62],
+      },
+    },
+  )
+  assert.equal(d.temperature_2m, 8)
+  assert.equal(d.forecast[0].code, 95)
+  assert.equal(d.forecast[0].gust, 62)
+})
+test('Station pagination is bounded and advances in blocks of 5000', async () => {
+  await assert.rejects(run({ layer: 'radio', page: 6 }, []), RangeError)
+  const d = await feed(new URLSearchParams({ layer: 'radio', page: 2 }), async (url) => {
+    assert.equal(new URL(url).searchParams.get('offset'), '10000')
+    return []
+  })
+  assert.deepEqual(d, { stations: [], more: false })
+})
+test('Ferry feeds tolerate one outage and exclude outdated positions', async () => {
+  const d = await feed(new URLSearchParams({ layer: 'ferries' }), async (url) => {
+    if (url.includes('mbta')) throw Error()
+    return {
+      entity: [0, Date.now() / 1000].map((timestamp) => ({
+        vehicle: {
+          position: { latitude: 40, longitude: -74, speed: 0 },
+          timestamp,
+          vehicle: { label: 'East' },
+        },
+      })),
+    }
+  })
+  assert.equal(d.length, 1)
+  assert.equal(d[0].details.Speed, '0 m/s')
+})
+test('Cyber layer contains aggregate monthly counts only', () => {
+  const data = JSON.parse(readFileSync('public/incidents.json'))
+  assert.equal(data.length, 95)
+  assert.ok(
+    data.every(
+      (row) => row.length === 4 && row[3].length === 10 && row[3].every(Number.isInteger),
+    ),
+  )
+  assert.equal(
+    data.flatMap((row) => row[3]).reduce((a, b) => a + b),
+    1382,
+  )
+})
+test('Camera expansion contains unique, geolocated directory entries', () => {
+  for (const [name, n] of [
+    ['bc', 1034],
+    ['austin', 824],
+  ]) {
+    const data = JSON.parse(readFileSync('public/' + name + '.json'))
+    assert.equal(new Set(data.map((row) => row[3])).size, n)
+    assert.ok(data.every(([lat, lon]) => Number.isFinite(lat) && Number.isFinite(lon)))
+  }
+})
