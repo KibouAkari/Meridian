@@ -1,4 +1,4 @@
-<img src="../public/meridian.png" width="56" alt="Meridian">
+<img src="../public/meridian.png" width="96" alt="Meridian">
 
 # Data and reference register
 
@@ -47,7 +47,7 @@ The public camera index records operator locations and URLs on 9 December 2026. 
 
 The city lookup derives from [GeoNames cities15000](https://download.geonames.org/export/dump/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It retains coordinates, local and ASCII names, population, country and time zone. The airport subset derives from [mwgg/Airports](https://github.com/mwgg/Airports) under MIT, restricted to entries with IATA and four-letter ICAO codes.
 
-[adsbdb](https://www.adsbdb.com/) supplies aircraft and callsign information. [Airport-Data](https://airport-data.com/api/doc/) provides linked thumbnails. Routes can differ from an actual flight. [Wikidata](https://www.wikidata.org/) maps satellite catalogue numbers and MMSIs to Wikimedia Commons image records. Visible photo credits link to the source file and its licensing information. The alternative category illustrations and Meridian logo were generated for this project.
+[adsbdb](https://www.adsbdb.com/) supplies aircraft and callsign information. [Airport-Data](https://airport-data.com/api/doc/) provides linked thumbnails. Routes can differ from an actual flight. [Wikidata](https://www.wikidata.org/) maps satellite catalogue numbers and MMSIs to Wikimedia Commons image records. Visible photo credits link to the source file and its licensing information. The category illustrations were generated for this project. The orbital eye uses the supplied artwork with a viewport around the emblem.
 
 [HLS.js](https://github.com/video-dev/hls.js) light 1.7.5 loads only for HLS video in browsers without native support. Its licence notice is bundled. Camera snapshots, clips and HLS streams are distinct media types. The airport layer shows configured in-app channels only. No LiveATC audio is bundled.
 

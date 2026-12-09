@@ -1,4 +1,4 @@
-<img src="../public/meridian.png" width="56" alt="Meridian">
+<img src="../public/meridian.png" width="96" alt="Meridian">
 
 # Verification and operational limits
 

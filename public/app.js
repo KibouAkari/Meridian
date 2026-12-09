@@ -576,7 +576,7 @@ function showRoute(p, r, body) {
       radius: 10,
       weight: 2,
       color: '#133346',
-      fillColor: '#ffbf54',
+      fillColor: '#ffa960',
       fillOpacity: 0.75,
       interactive: false,
     }).addTo(flightLayer)
@@ -599,7 +599,7 @@ function showRoute(p, r, body) {
       [line.at(-1), r.to],
     ]) {
       if (!coord) continue
-      L.circleMarker(coord, { radius: 5, fillOpacity: 1, color: '#11202c', fillColor: '#ceff7c' })
+      L.circleMarker(coord, { radius: 5, fillOpacity: 1, color: '#11202c', fillColor: '#5ce4ee' })
         .bindTooltip(el('span', code), { permanent: true })
         .addTo(flightLayer)
     }
@@ -1303,6 +1303,13 @@ function local(term) {
 }
 const box = $('results'),
   input = $('query')
+const fullHint = input.placeholder
+const compactSearch = matchMedia('(max-width: 560px)')
+function updateSearchHint() {
+  input.placeholder = compactSearch.matches ? 'Search…' : fullHint
+}
+compactSearch.addEventListener('change', updateSearchHint)
+updateSearchHint()
 let debounce,
   active = -1
 function dismiss() {
@@ -1325,7 +1332,7 @@ function selectResult(p) {
       radius: 7,
       color: '#0c1822',
       weight: 3,
-      fillColor: '#ceff7c',
+      fillColor: '#5ce4ee',
       fillOpacity: 1,
       bubblingMouseEvents: false,
     })

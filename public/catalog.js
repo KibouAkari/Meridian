@@ -1,42 +1,42 @@
 export const specs = {
   cameras: [
     'Public cameras',
-    '#73d7af',
+    '#5ce4ee',
     'Browse California, Austin, British Columbia, London, Finland and Singapore. Select a group to choose a camera. Windy adds nearby locations with a configured key.',
   ],
   flights: [
     'Aircraft',
-    '#edbf70',
+    '#ffa960',
     'Civil reports within 250 nautical miles of the centre. Configured wide coverage adds regions east and west. Select an aircraft for its last report.',
   ],
   ships: [
     'Vessels',
-    '#67bce9',
+    '#599fe3',
     'Finnish waters plus NYC Ferry and Boston MBTA vessel reports. A configured AIS relay adds wider coverage near the view centre.',
   ],
   satellites: [
     'Satellites',
-    '#c49aee',
+    '#a3b6ff',
     'Positions calculated from CelesTrak orbital elements. Choose a smaller group for a clearer view.',
   ],
   cyber: [
     'Cyber events',
-    '#fa8369',
+    '#ff806b',
     'University of Maryland · January to October 2026. Reported events grouped by affected country. Markers show country centres, not attack origins or individual targets.',
   ],
   radar: [
     'Weather & radar',
-    '#99d7ee',
+    '#a1dcf5',
     'Precipitation where radar coverage exists. Opens the map. Choose a frame to view an earlier observation.',
   ],
   radio: [
     'Broadcast radio',
-    '#e993a8',
+    '#7cdec2',
     'Geolocated stations from Radio Browser. Select a station and press play.',
   ],
   atc: [
     'Aviation audio',
-    '#dddc97',
+    '#ffda9d',
     'Only airports with an authorized audio stream appear here. A tower channel may carry several aircraft.',
   ],
 }

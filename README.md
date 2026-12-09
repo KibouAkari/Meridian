@@ -1,4 +1,4 @@
-<img src="public/meridian.png" width="76" alt="Meridian eye with Earth as the pupil">
+<img src="public/meridian.png" width="132" alt="Meridian eye with Earth as the pupil">
 
 # Meridian
 
