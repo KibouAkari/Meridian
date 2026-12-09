@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0a1016" />
+    <title>Meridian · Earth atlas</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/vendor/leaflet.css" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/" aria-label="Meridian home"
+        ><img src="/mark.svg" alt="" />Meridian</a
+      ><span class="headerline"></span><span class="edition">Earth atlas</span>
+      <div class="spacer"></div>
+      <form id="search">
+        <input
+          id="query"
+          aria-label="Search places or loaded signals"
+          placeholder="Search places or signals"
+          maxlength="100"
+          autocomplete="off"
+        /><button aria-label="Search">⌕</button>
+        <div id="results" hidden></div>
+      </form>
+      <time id="clock"></time>
+    </header>
+    <main>
+      <aside id="panel">
+        <div class="title"><h1>Explore Earth</h1></div>
+        <h2>Map layers</h2>
+        <section id="layers"></section>
+        <h2>Field locations</h2>
+        <div id="places"></div>
+      </aside>
+      <section id="stage" aria-label="Earth explorer">
+        <div
+          id="globe"
+          tabindex="0"
+          role="group"
+          aria-label="Globe. Drag or use arrow keys to rotate. Use Map to zoom to street level."
+        >
+          <canvas id="sphere"></canvas><canvas id="dots"></canvas>
+        </div>
+        <div id="map" hidden></div>
+        <div class="switch">
+          <button id="globeMode" aria-pressed="true">Globe</button
+          ><button id="mapMode" aria-pressed="false">Map</button>
+        </div>
+        <div id="maptools" hidden>
+          <label
+            >Basemap
+            <select id="base">
+              <option value="atlas">Atlas</option>
+              <option value="street">Street</option>
+              <option value="satellite">Satellite</option>
+            </select></label
+          >
+          <label id="imageryDateLabel" hidden>Date <input type="date" id="imageryDate" /></label>
+        </div>
+        <button id="mobileLayers" aria-expanded="false">Layers</button>
+        <div id="caption">
+          <small id="viewlabel">GLOBE VIEW</small><strong id="viewname">World overview</strong
+          ><span id="coords"></span>
+        </div>
+        <div id="controls">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button
+          ><button id="home" aria-label="Reset view">⌂</button>
+        </div>
+        <div id="detail" hidden>
+          <button id="close" aria-label="Close details">×</button>
+          <div id="inside"></div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span id="credit">Blue Marble imagery · NASA</span
+      ><span id="status" role="status">Drag to rotate · Select a point to inspect</span>
+    </footer>
+    <dialog id="settings">
+      <form method="dialog"><button aria-label="Close layer options">×</button></form>
+      <div id="options"></div>
+    </dialog>
+    <script src="/vendor/leaflet.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

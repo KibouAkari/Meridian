@@ -1,0 +1,36 @@
+import { feed } from '../lib/feeds.mjs'
+export default async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET')
+    res.statusCode = 405
+    return res.end('{}')
+  }
+  const query = new URL(req.url, 'http://localhost').searchParams
+  try {
+    const data = await feed(query)
+    const ttl = {
+      satellites: 7200,
+      worldcams: 300,
+      cameras: 1800,
+      radio: 3600,
+      weather: 600,
+      radar: 300,
+      search: 300,
+      vessel: 3600,
+      ships: 30,
+      flights: 30,
+    }[query.get('layer')]
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=' + ttl)
+    res.end(JSON.stringify(data))
+  } catch (e) {
+    res.statusCode = e instanceof RangeError ? 400 : 503
+    res.setHeader('Cache-Control', 'no-store')
+    res.end(
+      JSON.stringify({
+        error: res.statusCode === 400 ? e.message : 'Source unavailable. Try again later.',
+      })
+    )
+  }
+}

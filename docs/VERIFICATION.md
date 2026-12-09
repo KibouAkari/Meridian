@@ -1,0 +1,42 @@
+# Verification and operational limits
+
+## Tests
+
+Run `npm test` from the project root. The suite uses local data and a real local HTTP server. It checks projection and inverse picking at high latitudes and across the date line, coordinate validation, camera host restrictions, aircraft report age, vessel identifiers, zero speed, radio protocols, radar paths, active-catalogue pagination, six-digit orbital identifiers, predicted ground tracks, AIS decoding, restricted static paths, method handling and browser headers.
+
+The desktop and mobile checks ran in WebKit at 1100 × 780 and 390 × 780. They exercised globe rendering, preset navigation, imagery selection, exact-match local search, mobile layer access and returning home. A regression in exact-name search ranking was corrected and rechecked.
+
+A second browser run at both widths used local provider fixtures and the real server and UI. It exercised automatic ISS selection, worker propagation, orbit drawing, weather details, a radio player, aircraft and vessel layer counts and radar frame selection. These tests establish integration behaviour with known responses.
+
+## Security review
+
+| Surface | Check and outcome |
+| --- | --- |
+| API secrets | Only the server reads Windy credentials. Only the optional receiver reads the AISStream key. The browser never sends either key. Public audio configuration is a public file. |
+| Server requests | Public query parameters select from known feeds and validated geographic inputs. The one relay origin is operator configuration. Outbound redirects are disabled, response sizes and timeouts are capped, and concurrent provider requests are limited per process. |
+| Browser content | Provider titles and metadata use text nodes. Camera URLs must match approved HTTPS origins. External links have opener isolation. The content security policy limits scripts, workers, frames, image origins and API connections. Radio playback contacts the selected third party directly. |
+| Local files | The server serves the public directory and the API. The regression suite confirms a server-side module is unavailable over HTTP. |
+| Identity and storage | Public read-only viewer. No login, database, uploads, account history or tracking scripts. Providers still receive relevant requests; a direct media request reveals the listener or viewer IP to its host. Hosting access logs may contain search queries and locations. |
+| Dependencies | Two bundled browser libraries, local licence notices, zero runtime npm dependencies. This is a scoped source review, not an independent audit or continuous vulnerability monitor. |
+
+## Measured performance
+
+A local Node 24 run with 15,000 synthetic low-Earth orbital element records produced 15,000 positions. Initial parsing and propagation took 780 ms. The next propagation took 410 ms. This single run measured worker computation on the build host, excluding inter-thread copying and browser drawing. It does not predict handset frame rate.
+
+The initial local assets total approximately 364 KiB when text is individually gzip-compressed and the WebP is counted as stored. This excludes feed results, external tiles and media. The development server serves uncompressed files.
+
+## Resource behaviour
+
+* Globe texture sampling runs on interaction and resize. The intermediate drag surface is 240 px. Full-resolution sampling is capped at 850 px per side. There is no permanent 60 fps animation loop.
+* The map requests tiles for the current viewport. The atlas geometry, imagery, radar, radio, aircraft, ships and orbital data have distinct loading paths.
+* Dense point layers use screen bins. Overlapping markers can represent additional points at closer zoom. The loaded-signal search can retrieve objects omitted by visual decluttering.
+* The worker propagates loaded satellites every ten seconds while the page is visible. The much larger active catalogue is opt-in and paged. Marker calculation and message transfer still use more CPU and memory in this mode.
+* Upstream requests with identical cache keys share one in-flight request. Ordinary data has a bounded instance-local cache. Orbital groups have a separate two-hour cache. HTTP cache headers also permit CDN reuse. Independent cold instances can contact a provider separately.
+* Radio and camera media are loaded only in their detail views. Closing the card removes the player. Default load includes no audio stream or embedded video wall.
+* This package has no fleet-scale concurrency, browser battery-life or mobile hardware benchmark. Scaling paid APIs should include shared quota controls and persistent catalogue caching.
+
+## Deployment acceptance
+
+The local runtime and adapters were exercised without live credentials. Provider documentation and sample payloads were compared during development. The build executor could not reach all live provider endpoints directly. Vercel, the licensed streams, a keyed Windy account and a real AISStream subscription were not acceptance-tested.
+
+After importing the repository, check the normal user actions in README on the actual deployment. Record the provider timestamp for one flight and ship; open one California image and its publisher link; request a street, weather, radar frame and imagery date; inspect ISS altitude and ground track; and play a station in the browsers you intend to support. If a feed is unavailable, check its status, credentials, quota and the deployment's egress before treating an empty map as an absence of activity.
