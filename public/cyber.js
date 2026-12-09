@@ -28,6 +28,7 @@ async function getFile(name){const r=await fetch(name);if(!r.ok)throw Error();re
 const atlas=await getFile('/world.json')
 function drawMap(counts){
   svg.replaceChildren()
+  el('country-detail').textContent='Select a highlighted country for its count.'
   for(const f of atlas.features){
     const polygons=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates
     const shape=document.createElementNS(ns,'path')
