@@ -1,4 +1,4 @@
-import { feed } from '../lib/feeds.mjs'
+import { feed, flightInterval } from '../lib/feeds.mjs'
 export default async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -25,8 +25,9 @@ export default async function handler(req, res) {
       vessel: 3600,
       ships: 30,
       ferries: 60,
-      flights: 30,
+      flights: flightInterval(),
     }[query.get('layer')]
+    if (query.get('layer') === 'flights') res.setHeader('X-Report-Interval', String(ttl))
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=' + ttl)
     res.end(JSON.stringify(data))
   } catch (e) {

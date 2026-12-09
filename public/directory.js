@@ -17,7 +17,7 @@ export async function cameraDirectory() {
       name,
       source: 'DriveBC · Province of British Columbia',
       image: 'https://www.drivebc.ca/images/' + id + '.jpg',
-      details: { Region: 'British Columbia', Camera: id },
+      details: { Country: 'Canada', Region: 'British Columbia', Camera: id },
     })),
     ...tx.map(([lat, lon, name, id]) => ({
       lat,
@@ -26,7 +26,7 @@ export async function cameraDirectory() {
       zone: 'America/Chicago',
       source: 'City of Austin · Transportation and Public Works',
       image: 'https://cctv.austinmobility.io/image/' + id + '.jpg',
-      details: { City: 'Austin', Camera: id },
+      details: { Country: 'United States', City: 'Austin', Camera: id },
     })),
     ...ca.map(([lat, lon, name, path, stream, Place, Direction, interval, d]) => ({
       lat,
@@ -36,7 +36,12 @@ export async function cameraDirectory() {
       source: 'Caltrans · District ' + d,
       image: 'https://cwwp2.dot.ca.gov/' + path,
       video: stream ? 'https://wzmedia.dot.ca.gov/' + stream : null,
-      details: { Place, Direction, Interval: parseInt(interval) ? interval + ' min' : undefined },
+      details: {
+        Country: 'United States',
+        Place,
+        Direction,
+        Interval: parseInt(interval) ? interval + ' min' : undefined,
+      },
     })),
     ...fi.map(([lat, lon, name, id]) => ({
       lat,
@@ -57,7 +62,7 @@ export async function cameraDirectory() {
         source: 'Powered by TfL Open Data',
         image: url + '.jpg',
         video: url + '.mp4',
-        details: { City: 'London', Direction, Camera: id },
+        details: { Country: 'United Kingdom', City: 'London', Direction, Camera: id },
       }
     }),
   ]
@@ -84,4 +89,40 @@ export function nearestAirport(p, airports) {
     }
   }
   return score < 9 ? best : null
+}
+
+const regions = new Intl.DisplayNames(['en'], { type: 'region' })
+const timezones = {
+  JP: 'Asia/Tokyo',
+  HK: 'Asia/Hong_Kong',
+  NO: 'Europe/Oslo',
+  GB: 'Europe/London',
+  SE: 'Europe/Stockholm',
+  DE: 'Europe/Berlin',
+  AT: 'Europe/Vienna',
+  ZA: 'Africa/Johannesburg',
+}
+export async function publicNetworks() {
+  const response = await fetch('/networks.gz')
+  if (!response.ok) throw Error('Camera directory unavailable')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  const stream = new Blob([bytes]).stream()
+  const data = await new Response(
+    bytes[0] === 31 ? stream.pipeThrough(new DecompressionStream('gzip')) : stream,
+  ).json()
+  return data.flatMap(([host, prefix, items]) =>
+    items.map(([lat, lon, name, code, path]) => ({
+      lat,
+      lon,
+      name,
+      source: host === 'tdcctv.data.one.gov.hk' ? 'Hong Kong Transport Department' : host,
+      zone: timezones[code],
+      image: 'https://' + host + prefix + path,
+      details: {
+        Country: /^[A-Z]{2}$/.test(code) ? regions.of(code) : code,
+        Network: host,
+        Media: 'Operator snapshot',
+      },
+    })),
+  )
 }

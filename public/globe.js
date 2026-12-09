@@ -18,7 +18,7 @@ export function unproject(x, y, lat, lon) {
     ((lon + Math.atan2(x, z * Math.cos(a) - y * Math.sin(a)) / rad + 540) % 360) - 180,
   ]
 }
-export function globe(canvas, overlay) {
+export function globe(canvas, overlay, onDraw) {
   const ctx = canvas.getContext('2d'),
     dots = signalCanvas(overlay)
   let tex,
@@ -75,11 +75,14 @@ export function globe(canvas, overlay) {
     ctx.putImageData(out, 0, 0)
   }
   function markers() {
-    const { w, h, radius } = geometry()
-    dots.render(points, (p) => {
-      const [x, y, z] = project(+p.lat, +p.lon, lat, lon)
-      return z > 0 ? [w / 2 + x * radius, h / 2 - y * radius] : null
-    })
+    const state = geometry()
+    dots.render(points, (p) => screen(p, state))
+    onDraw?.()
+  }
+  function screen(p, state = geometry()) {
+    const { w, h, radius } = state
+    const [x, y, z] = project(+p.lat, +p.lon, lat, lon)
+    return z > 0 ? [w / 2 + x * radius, h / 2 - y * radius] : null
   }
   const img = new Image()
   img.onload = () => {
@@ -104,6 +107,7 @@ export function globe(canvas, overlay) {
       points = list
       markers()
     },
+    project: screen,
     hit: dots.hit,
     get radius() {
       return geometry().radius

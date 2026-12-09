@@ -20,8 +20,8 @@ Open <http://127.0.0.1:3000>. Use `npm test` for the offline regression suite. L
 1. Rotate the globe by dragging. Scroll, pinch, or press the plus and minus buttons to zoom in place. Arrow keys rotate a focused globe. The home button resets the view.
 2. Select a small ringed dot to inspect its members. Filter by layer, name or identifier, or zoom into the group. Open a layer name and select **Browse** for all loaded entries, including objects on the far side of Earth.
 3. Type **Zurich** for accent-insensitive city suggestions. Choose a result with the arrow keys and Enter. Submit a street address to query Photon. Camera names, callsigns, aircraft registrations, MMSIs, satellite names, NORAD identifiers and airport codes are searchable.
-4. Choose **London cameras** and search for **Piccadilly Circus**. The card shows local time, a snapshot and a recent clip. California cameras with HLS feeds offer in-page live video. Availability depends on the operator.
-5. Enable aircraft and select a plane to see its latest report. A callsign lookup can supply the airline and route, and a matching registration may have a photo. Dashed lines estimate the route through the latest report. Solid blue tracks use observations received in the current browser session. Configured airport channels play in the card. The directory does not identify which aircraft is speaking.
+4. Select **Public cameras** and pick a country or the 20 closest cameras to the map centre. Choose **London cameras** and search for **Piccadilly Circus**. The card shows local time, a snapshot and a recent clip. California cameras with HLS feeds offer in-page live video. Availability depends on the operator.
+5. Select an aircraft without leaving your current view. **Follow** recentres on new reports. **Fit route** changes the framing on request. **Compact view** leaves more room for the map. A callsign lookup can supply the airline and route, and a matching registration may have a photo. Dashed lines estimate the route through the latest report. Solid blue tracks use observations received in the current browser session. Configured airport channels play in the card. The directory does not identify which aircraft is speaking.
 6. Visit the Gulf of Finland to inspect vessels. Select **Vessel details** for additional AIS metadata. Ship and satellite photos use matching identifiers where available. A labelled illustration appears otherwise.
 7. In **Satellites**, select **Find ISS** and **Show predicted orbit**. Use the catalogue selector for smaller constellations or science missions. Enable **Broadcast radio** to play supported HTTPS stations.
 8. In **Map**, switch between street tiles and daily satellite imagery. Select **Weather & radar** to see recent observations. The temperature card opens a 12 hour forecast for the centre. **Cyber events** shows monthly counts by affected country.
@@ -37,8 +37,8 @@ Open <http://127.0.0.1:3000>. Use `npm test` for the offline regression suite. L
 | Aircraft | Regional ADS-B reports with callsign, registration, type, barometric altitude, speed, track and report time when provided | Approximately 250 nautical miles around the rounded centre. Reception, aircraft equipment and provider rules affect coverage. No airline schedule or booking data. |
 | Vessels | Finland AIS plus NYC Ferry and Boston MBTA ferry reports. Optional AISStream receiver | Worldwide-capable mode needs your AISStream key and a running relay. Coverage depends on receivers and configured areas. |
 | Satellites and ISS | Active, bright, station, weather, science, GPS, Galileo and Starlink GP catalogues, SGP4 positions, predicted orbit, object epoch and NORAD ID | CelesTrak availability. Predicted positions depend on element age. |
-| Cameras | 8,393 indexed views in California, Finland, London, Austin and British Columbia, plus Singapore and optional Windy | An individual district can request a refreshed feed. Windy requires an API key. Inventory and online status vary. No fixed camera count is claimed. |
-| Broadcast radio | Map points and native audio controls for geolocated HTTPS stations, plus name search | Up to six pages of 5,000 candidates per query before filtering. Stations may go offline or use unsupported codecs. |
+| Cameras | 40,919 indexed views including Japan, Hong Kong, Europe, southern Africa, North America and Oceania, plus Singapore and optional Windy | An individual district can request a refreshed feed. Windy requires an API key. Inventory and online status vary. No fixed camera count is claimed. |
+| Broadcast radio | Country browser, name search, native HTTPS player and map points where coordinates exist | Up to twenty pages of 5,000 candidates per query before filtering. Stations may go offline or use unsupported codecs. |
 | ATC and ISS audio | 7,829 searchable airports, configured channel markers and scheduled ARISS contacts | In-app audio is available when you supply a permitted public stream in `public/licensed-audio.js`. No continuous ISS voice feed is supplied. |
 
 ## GitHub
@@ -49,7 +49,7 @@ Open <http://127.0.0.1:3000>. Use `npm test` for the offline regression suite. L
 
 Import the repository in Vercel. Choose **Other**, the repository root and Node.js 24. The checked-in configuration selects `public` for static output. Keep the project defaults so npm installs dependencies and runs the configured build. The Node function at `api/feed.mjs` exposes `/api/feed`. A static-only host serves the globe but cannot run the feed API.
 
-Optional project variables are `WINDY_WEBCAMS_KEY`, `ADSB_API_KEY` and `AIS_RELAY_URL`. For wider coverage, use ADSB_WIDE=1 with ADSB_API_KEY only if your quota supports up to three queries per refresh. The keyless aircraft tier allows 500 requests per day per IP; pick an appropriate key for heavier usage. Configure preview and production separately, then redeploy after changes. The relay URL must reach your server over HTTPS from Vercel. Vercel's localhost refers to its own function. Run the AIS WebSocket process on a persistent host.
+Optional project variables are `WINDY_WEBCAMS_KEY`, `ADSB_API_KEY` and `AIS_RELAY_URL`. For wider coverage, use ADSB_WIDE=1 with ADSB_API_KEY only if your quota supports up to three queries per refresh. With a suitable aircraft quota, ADSB_FAST=1 and ADSB_API_KEY enable five second updates. The default is 30 seconds. Marker motion between reports uses speed and heading for up to 45 seconds. The keyless aircraft tier allows 500 requests per day per IP; pick an appropriate key for heavier usage. Configure preview and production separately, then redeploy after changes. The relay URL must reach your server over HTTPS from Vercel. Vercel's localhost refers to its own function. Run the AIS WebSocket process on a persistent host.
 
 ## Optional wider vessel coverage
 
@@ -71,6 +71,7 @@ The airport directory is a location index. A listed airport may have no public r
 | --- | --- |
 | public/app.js, style.css, index.html | Interaction, layer lifecycle, map, accessible controls and responsive layout |
 | public/globe.js | Orthographic projection, texture sampling, geographic picking and globe marker drawing |
+| public/traffic.js | Aircraft overlay, heading estimates and observed tracks across all three views |
 | public/earth.js, routes.js | Tiled globe, terrain, labels and great-circle interpolation |
 | public/orbits.js | Dedicated SGP4 worker and date-line-safe ground tracks |
 | public/catalog.js, licensed-audio.js | Publisher directory, presets and optional permitted audio |

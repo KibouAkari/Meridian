@@ -28,7 +28,7 @@ export function cluster(items, project, width, height, cell = 32) {
   }
   return [...grid.values()]
 }
-const shapes = {
+export const shapes = {
   flights:
     'M0 -11 Q2 -10 2 -4 L10 2 L10 4 L2 2 L1.5 7 L4 9 V10 L0 9 L-4 10 V9 L-1.5 7 L-2 2 L-10 4 L-10 2 L-2 -4 Q-2 -10 0 -11Z',
   ships: 'M0 -10 L6 -4 L6 8 L-6 8 L-6 -4 Z M-3 1 V5 H3 V1Z',
