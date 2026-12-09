@@ -571,7 +571,7 @@ function showRoute(p, r, body) {
     }
     if (flightLayer) map.removeLayer(flightLayer)
     flightLayer = L.layerGroup().addTo(map)
-    const here = [plane.lat, plane.lon]
+    const here = routeLine([ends[0], [plane.lat, plane.lon]].filter(Boolean)).at(-1)
     L.circleMarker(here, {
       radius: 10,
       weight: 2,
@@ -588,8 +588,12 @@ function showRoute(p, r, body) {
       interactive: false,
     }).addTo(flightLayer)
     const trail = historyByPlane.get(p.details.ICAO) || []
-    if (trail.length > 1)
-      L.polyline(routeLine(trail.map((x) => x.pos)), {
+    const observed = trail.length > 1 ? routeLine(trail.map((x) => x.pos)) : []
+    const offset = observed.length
+      ? 360 * Math.round((here[1] - observed.at(-1)[1]) / 360)
+      : 0
+    if (observed.length)
+      L.polyline(observed.map(([lat, lon]) => [lat, lon + offset]), {
         color: '#1474b8',
         weight: 4,
         interactive: false,
