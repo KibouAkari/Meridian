@@ -1,7 +1,14 @@
 import {cameraDirectory,publicNetworks,publisherDirectory} from './directory.js'
 import {cameraPlayer} from './media.js'
 const $ = id => document.getElementById(id)
-const results = await Promise.allSettled([cameraDirectory(),publicNetworks(),publisherDirectory(),fetch('/api/feed?layer=singapore',{signal:AbortSignal.timeout(5000)}).then(r=>r.ok?r.json():Promise.reject())])
+const results = await Promise.allSettled([
+  cameraDirectory(),
+  publicNetworks(),
+  publisherDirectory(),
+  fetch('/api/feed?layer=singapore', {signal: AbortSignal.timeout(5000)})
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(records => records.map(p => ({...p, details: {...p.details, Country: 'Singapore'}}))),
+])
 const rows = results.flatMap(r=>r.value || [])
 const countries = [...new Set(rows.map(p=>p.details?.Country).filter(Boolean))].sort()
 for (const c of countries) $('country').add(new Option(c,c))
