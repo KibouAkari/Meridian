@@ -20,6 +20,10 @@ onmessage = ({ data }) => {
     postMessage({ track: lines, request: data.request })
     return
   }
+  if (data.records)
+    data.rows = data.records.map((values) =>
+      Object.fromEntries(data.keys.map((key, i) => [key, values[i]])),
+    )
   if (data.rows) {
     records = []
     for (const row of data.rows) {
@@ -46,6 +50,9 @@ onmessage = ({ data }) => {
         iss: String(r.NORAD_CAT_ID) === '25544',
         details: {
           NORAD: r.NORAD_CAT_ID,
+          Designator: r.OBJECT_ID,
+          Period: (1440 / r.MEAN_MOTION).toFixed(1) + ' min',
+          Speed: Math.hypot(p.velocity.x, p.velocity.y, p.velocity.z).toFixed(2) + ' km/s',
           Altitude: Math.round(g.height) + ' km',
           Inclination: r.INCLINATION + '°',
           Epoch: r.EPOCH,

@@ -1,3 +1,4 @@
+import { signalCanvas } from './signals.js'
 const rad = Math.PI / 180
 export function project(lat, lon, clat, clon) {
   const a = lat * rad,
@@ -19,19 +20,31 @@ export function unproject(x, y, lat, lon) {
 }
 export function globe(canvas, overlay) {
   const ctx = canvas.getContext('2d'),
-    dots = overlay.getContext('2d')
+    dots = signalCanvas(overlay)
   let tex,
     tw,
     th,
     lat = 24,
     lon = 18,
     points = [],
-    hits = []
+    zoom = 1
+  function geometry() {
+    const w = overlay.clientWidth,
+      h = overlay.clientHeight
+    const radius = Math.min(w * 0.46, h * 0.435) * zoom
+    return { w, h, radius }
+  }
   function paint(fast = false) {
     if (!tex) return
-    const size = fast
-      ? 240
-      : Math.min(850, Math.max(380, Math.round(canvas.clientWidth * (devicePixelRatio || 1))))
+    const { w, h, radius } = geometry()
+    if (!w || !h) return
+    const side = Math.min(2 * radius, Math.max(w, h))
+    canvas.style.width = side + 'px'
+    canvas.style.height = side + 'px'
+    canvas.style.borderRadius = side === radius * 2 ? '50%' : '0'
+    canvas.style.boxShadow = side === radius * 2 ? '0 0 56px #4daaff44' : 'none'
+    const size = fast ? 300 : Math.min(1200, Math.ceil(side * Math.min(devicePixelRatio, 1.5)))
+    const scale = side / (2 * radius)
     canvas.width = canvas.height = size
     const out = ctx.createImageData(size, size),
       pixels = out.data,
@@ -39,9 +52,9 @@ export function globe(canvas, overlay) {
       sa = Math.sin(a),
       ca = Math.cos(a)
     for (let j = 0; j < size; j++) {
-      const y = 1 - ((j + 0.5) * 2) / size
+      const y = (1 - ((j + 0.5) * 2) / size) * scale
       for (let i = 0; i < size; i++) {
-        const x = ((i + 0.5) * 2) / size - 1,
+        const x = (((i + 0.5) * 2) / size - 1) * scale,
           r = x * x + y * y
         if (r > 1) continue
         const z = Math.sqrt(1 - r),
@@ -62,27 +75,11 @@ export function globe(canvas, overlay) {
     ctx.putImageData(out, 0, 0)
   }
   function markers() {
-    const size = Math.max(320, Math.round(canvas.clientWidth * 1.5))
-    overlay.width = overlay.height = size
-    hits = []
-    const bins = new Set()
-    for (const p of points) {
+    const { w, h, radius } = geometry()
+    dots.render(points, (p) => {
       const [x, y, z] = project(+p.lat, +p.lon, lat, lon)
-      if (z <= 0) continue
-      const cx = ((1 + x) * size) / 2,
-        cy = ((1 - y) * size) / 2,
-        key = Math.floor(cx / 8) + ',' + Math.floor(cy / 8)
-      if (bins.has(key) && !p.iss) continue
-      bins.add(key)
-      hits.push([cx, cy, p])
-      dots.beginPath()
-      dots.arc(cx, cy, p.iss ? 6 : 4, 0, 2 * Math.PI)
-      dots.fillStyle = p.color
-      dots.fill()
-      dots.strokeStyle = '#06121a'
-      dots.lineWidth = 1.5
-      dots.stroke()
-    }
+      return z > 0 ? [w / 2 + x * radius, h / 2 - y * radius] : null
+    })
   }
   const img = new Image()
   img.onload = () => {
@@ -107,19 +104,21 @@ export function globe(canvas, overlay) {
       points = list
       markers()
     },
-    hit(e) {
-      const r = overlay.getBoundingClientRect(),
-        x = ((e.clientX - r.left) / r.width) * overlay.width,
-        y = ((e.clientY - r.top) / r.height) * overlay.height
-      let near = hits
-        .map(([a, b, p]) => [Math.hypot(x - a, y - b), p])
-        .sort((a, b) => a[0] - b[0])[0]
-      return near?.[0] < 14 ? near[1] : null
+    hit: dots.hit,
+    get radius() {
+      return geometry().radius
+    },
+    get zoom() {
+      return zoom
+    },
+    set zoom(value) {
+      zoom = Math.max(0.72, Math.min(14, value))
     },
     location(e) {
       const r = overlay.getBoundingClientRect(),
-        x = ((e.clientX - r.left) * 2) / r.width - 1,
-        y = 1 - ((e.clientY - r.top) * 2) / r.height
+        { radius } = geometry()
+      const x = (e.clientX - r.left - r.width / 2) / radius,
+        y = (r.height / 2 - e.clientY + r.top) / radius
       return x * x + y * y <= 1 ? unproject(x, y, lat, lon) : null
     },
   }

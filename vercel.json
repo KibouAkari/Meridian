@@ -5,6 +5,6 @@
     {"key":"X-Content-Type-Options","value":"nosniff"},
     {"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"},
     {"key":"Permissions-Policy","value":"camera=(), microphone=(), geolocation=()"},
-    {"key":"Content-Security-Policy","value":"default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org https://gibs.earthdata.nasa.gov https://tilecache.rainviewer.com https://cwwp2.dot.ca.gov; media-src https:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"}
+    {"key":"Content-Security-Policy","value":"default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://wzmedia.dot.ca.gov; style-src 'self' 'unsafe-inline'; img-src https://thumb.wikimedia.org https://upload.wikimedia.org 'self' data: https://tile.openstreetmap.org https://gibs.earthdata.nasa.gov https://tilecache.rainviewer.com https://cwwp2.dot.ca.gov https://weathercam.digitraffic.fi https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/ https://images.data.gov.sg https://images-webcams.windy.com https://images-webcams.windy.com.cn https://airport-data.com https://www.airport-data.com; media-src https: blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"}
   ]}]
 }

@@ -12,6 +12,10 @@ export default async function handler(req, res) {
     const data = await feed(query)
     const ttl = {
       satellites: 7200,
+      photo: 86400,
+      cities: 86400,
+      flight: 1800,
+      singapore: 60,
       worldcams: 300,
       cameras: 1800,
       radio: 3600,
@@ -30,7 +34,7 @@ export default async function handler(req, res) {
     res.end(
       JSON.stringify({
         error: res.statusCode === 400 ? e.message : 'Source unavailable. Try again later.',
-      })
+      }),
     )
   }
 }

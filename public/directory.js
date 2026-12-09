@@ -1,0 +1,70 @@
+export async function catalogue(name) {
+  const response = await fetch('/' + name + '.json')
+  if (!response.ok) throw Error('Catalogue unavailable')
+  return response.json()
+}
+export async function cameraDirectory() {
+  const data = await Promise.allSettled(['california', 'finland', 'london'].map(catalogue))
+  const [ca, fi, uk] = data.map((d) => d.value || [])
+  if (!ca.length && !fi.length && !uk.length) throw Error('Camera index unavailable')
+  return [
+    ...ca.map(([lat, lon, name, path, stream, Place, Direction, interval, d]) => ({
+      lat,
+      lon,
+      name,
+      zone: 'America/Los_Angeles',
+      source: 'Caltrans · District ' + d,
+      image: 'https://cwwp2.dot.ca.gov/' + path,
+      video: stream ? 'https://wzmedia.dot.ca.gov/' + stream : null,
+      details: { Place, Direction, Interval: parseInt(interval) ? interval + ' min' : undefined },
+    })),
+    ...fi.map(([lat, lon, name, id]) => ({
+      lat,
+      lon,
+      name: name + ' · ' + id,
+      zone: 'Europe/Helsinki',
+      source: 'Fintraffic · CC BY 4.0',
+      image: 'https://weathercam.digitraffic.fi/' + id + '.jpg',
+      details: { Country: 'Finland', Camera: id },
+    })),
+    ...uk.map(([lat, lon, name, id, Direction]) => {
+      const url = 'https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/' + id
+      return {
+        lat,
+        lon,
+        name,
+        zone: 'Europe/London',
+        source: 'Powered by TfL Open Data',
+        image: url + '.jpg',
+        video: url + '.mp4',
+        details: { City: 'London', Direction, Camera: id },
+      }
+    }),
+  ]
+}
+export const airportURL = (code) =>
+  'https://www.liveatc.net/search/?icao=' + encodeURIComponent(code)
+export function airport([icao, iata, name, lat, lon, zone, Country]) {
+  return {
+    name,
+    lat,
+    lon,
+    zone,
+    source: 'Airport directory · LiveATC lookup',
+    link: airportURL(icao),
+    details: { ICAO: icao, IATA: iata, Country },
+  }
+}
+export function nearestAirport(p, airports) {
+  let best,
+    score = Infinity
+  const cos = Math.cos((p.lat * Math.PI) / 180)
+  for (const a of airports) {
+    const d = (a.lat - p.lat) ** 2 + ((((a.lon - p.lon + 540) % 360) - 180) * cos) ** 2
+    if (d < score) {
+      best = a
+      score = d
+    }
+  }
+  return score < 9 ? best : null
+}
