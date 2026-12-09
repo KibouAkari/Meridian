@@ -695,3 +695,46 @@ footer {
     width: calc(100vw - 20px);
   }
 }
+#earth {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+#earth .maplibregl-ctrl-attrib {
+  color: #e6eef2;
+  background: #10171dd9;
+  font-size: 10px;
+  line-height: 14px;
+  margin-right: 72px;
+  max-width: min(580px, calc(100vw - 110px));
+  border-radius: 5px;
+}
+#stage:has(#earth:not([hidden])) #caption {
+  bottom: 76px;
+}
+#earth .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+#earth .maplibregl-ctrl-attrib a {
+  color: #d8f9a2;
+}
+#forecast {
+  position: absolute;
+  top: 68px;
+  left: 20px;
+  z-index: 3;
+  text-align: left;
+  line-height: 1.6;
+  background: #0e1925ef;
+  border: 1px solid #40515d;
+  border-radius: 8px;
+  padding: 9px 13px;
+  font-size: 12px;
+  white-space: pre-line;
+}
+@media (max-width: 760px) {
+  #forecast {
+    top: 103px;
+    left: 12px;
+  }
+}

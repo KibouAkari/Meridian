@@ -4,10 +4,30 @@ export async function catalogue(name) {
   return response.json()
 }
 export async function cameraDirectory() {
-  const data = await Promise.allSettled(['california', 'finland', 'london'].map(catalogue))
-  const [ca, fi, uk] = data.map((d) => d.value || [])
-  if (!ca.length && !fi.length && !uk.length) throw Error('Camera index unavailable')
+  const data = await Promise.allSettled(
+    ['california', 'finland', 'london', 'bc', 'austin'].map(catalogue),
+  )
+  const [ca, fi, uk, bc, tx] = data.map((d) => d.value || [])
+  if (!ca.length && !fi.length && !uk.length && !bc.length && !tx.length)
+    throw Error('Camera index unavailable')
   return [
+    ...bc.map(([lat, lon, name, id]) => ({
+      lat,
+      lon,
+      name,
+      source: 'DriveBC · Province of British Columbia',
+      image: 'https://www.drivebc.ca/images/' + id + '.jpg',
+      details: { Region: 'British Columbia', Camera: id },
+    })),
+    ...tx.map(([lat, lon, name, id]) => ({
+      lat,
+      lon,
+      name,
+      zone: 'America/Chicago',
+      source: 'City of Austin · Transportation and Public Works',
+      image: 'https://cctv.austinmobility.io/image/' + id + '.jpg',
+      details: { City: 'Austin', Camera: id },
+    })),
     ...ca.map(([lat, lon, name, path, stream, Place, Direction, interval, d]) => ({
       lat,
       lon,
@@ -42,16 +62,13 @@ export async function cameraDirectory() {
     }),
   ]
 }
-export const airportURL = (code) =>
-  'https://www.liveatc.net/search/?icao=' + encodeURIComponent(code)
 export function airport([icao, iata, name, lat, lon, zone, Country]) {
   return {
     name,
     lat,
     lon,
     zone,
-    source: 'Airport directory · LiveATC lookup',
-    link: airportURL(icao),
+    source: 'Airport directory',
     details: { ICAO: icao, IATA: iata, Country },
   }
 }

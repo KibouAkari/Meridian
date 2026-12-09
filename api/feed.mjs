@@ -24,6 +24,7 @@ export default async function handler(req, res) {
       search: 300,
       vessel: 3600,
       ships: 30,
+      ferries: 60,
       flights: 30,
     }[query.get('layer')]
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=' + ttl)
