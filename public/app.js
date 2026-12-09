@@ -284,7 +284,8 @@ async function openEarth(zoom, tilted = false) {
     earth.map.resize()
     earth.map.jumpTo({ center: target, zoom, pitch: 0, bearing: 0 })
     const adjust = () => {
-      if (mode === 'earth' && request === earthVersion) earth.tilt(tilted)
+      if (mode === 'earth' && request === earthVersion)
+        earth.tilt($('tilt').getAttribute('aria-pressed') === 'true')
     }
     if (earth.map.getLayer('structures')) adjust()
     else earth.map.once('load', adjust)
