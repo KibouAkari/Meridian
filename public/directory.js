@@ -126,3 +126,14 @@ export async function publicNetworks() {
     })),
   )
 }
+
+export async function publisherDirectory() {
+  const res = await fetch('/publisher-cameras.gz')
+  if (!res.ok) throw Error('Publisher directory unavailable')
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  const stream = new Blob([bytes]).stream()
+  const rows = await new Response(bytes[0] === 31 ? stream.pipeThrough(new DecompressionStream('gzip')) : stream).json()
+  return rows.map(([lat,lon,name,source,code,publisher,City]) => ({
+    lat,lon,name,source,publisher,details:{Country:/^[A-Z]{2}$/.test(code)?regions.of(code):code, City},
+  }))
+}

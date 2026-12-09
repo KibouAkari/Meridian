@@ -7,6 +7,7 @@ import {
   catalogue,
   cameraDirectory,
   publicNetworks,
+  publisherDirectory,
   nearestAirport,
 } from './directory.js'
 import { globe } from './globe.js'
@@ -96,6 +97,17 @@ function caption() {
 function note(k, t) {
   controls[k].textContent = t
 }
+let cameraTiles
+const tileKey=(lat,lon)=>Math.floor(lat / 5)+':'+Math.floor(lon / 5)
+function updateCameraTiles(){
+  if (!cameraTiles || !enabled.has('cameras') || worldcams || district) return []
+  const nearby=[]
+  for(let y=-1;y<=1;y++) for(let x=-1;x<=1;x++){
+    const group=cameraTiles.get(tileKey(lat+y*5,((lon+x*5+540)%360)-180))
+    if(group) nearby.push(...group)
+  }
+  return nearby
+}
 const prepared = new WeakMap()
 function all() {
   const points = []
@@ -108,7 +120,7 @@ function all() {
       )
     for (const p of prepared.get(rows[k])) points.push(p)
   }
-  return points
+  return points.concat(updateCameraTiles())
 }
 function draw() {
   cancelAnimationFrame(drawRequest)
@@ -496,7 +508,7 @@ let separation = 0
 surface.onwheel = (e) => {
   e.preventDefault()
   zoomGlobe(
-    Math.exp(-Math.max(-220, Math.min(220, e.deltaY * (e.deltaMode ? 16 : 1))) * 0.0025),
+    Math.exp(-Math.max(-220, Math.min(220, e.deltaY * (e.deltaMode ? 16 : 1))) * 0.0017),
     globeView.location(e),
   )
 }
@@ -753,7 +765,7 @@ function fields(parent, data) {
 function airportAudio(body, code) {
   if (!/^[A-Z]{4}$/.test(code)) return
   const channel = licensedAudio[code]
-  if (!channel?.url?.startsWith('https://')) return
+  link(body, 'Check ' + code + ' tower feeds on LiveATC', 'https://www.liveatc.net/search/?icao=' + code)
   el('small', code, body)
   if (channel?.url?.startsWith('https://')) {
     el('p', channel.credit, body)
@@ -766,8 +778,8 @@ function airportAudio(body, code) {
 async function flightCard(p, body, preview, id) {
   const card = el('section', null, body)
   const channels = el('section', null, body)
-  const near = nearestAirport(p, rows.atc)
-  if (near && licensedAudio[near.details.ICAO]) {
+  const near = nearestAirport(p, airportList)
+  if (near) {
     el('small', 'NEARBY AIRPORT AUDIO', channels)
     airportAudio(channels, near.details.ICAO)
   }
@@ -842,6 +854,15 @@ function inspect(p) {
     selectedFlight.followButton = follow
     if (!rows.atc.length) el('small', 'No tower audio configured', strip)
     updatePlane()
+  }
+  if(p.publisher) link(body,'Open camera on publisher site',p.publisher)
+  if(p.kind==='radio' && p.logo) {
+    const logo = el('img',null,body)
+    logo.className='station-logo'
+    logo.alt=p.name
+    logo.referrerPolicy='no-referrer'
+    logo.onerror=()=>logo.remove()
+    logo.src=p.logo
   }
   if (p.image) disposeMedia = cameraPlayer(body, p)
   let preview
@@ -1131,9 +1152,7 @@ async function load(k) {
         if (!here()) return
         for (const station of result.stations)
           stations.set(station.station || station.audio, station)
-        rows.radio = [...stations.values()]
         note(k, stations.size.toLocaleString() + ' stations' + (result.more ? ' · loading…' : ''))
-        draw()
         if (!result.more || document.hidden) break
       }
       data = [...stations.values()]
@@ -1709,3 +1728,13 @@ catalogue('airports')
   .catch(() => {
     airportList = directory.atc
   })
+
+publisherDirectory().then(records=>{
+  cameraTiles=new Map()
+  for(const p of records){
+    const key=tileKey(p.lat,p.lon)
+    if(!cameraTiles.has(key)) cameraTiles.set(key,[])
+    cameraTiles.get(key).push({...p,kind:'cameras',color:specs.cameras[1]})
+  }
+  draw()
+}).catch(()=>status('Additional publisher directory unavailable'))
