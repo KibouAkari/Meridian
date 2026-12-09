@@ -11,7 +11,7 @@ export async function cameraDirectory() {
   if (!data.some(result=>result.value?.length))
     throw Error('Camera index unavailable')
   return [
-    ...world.map(([lat,lon,name,youtube,Country,Category])=>({lat,lon,name,youtube,source:"TV Atlas",details:{Country,Category}})),
+    ...world.map(([lat,lon,name,youtube,Country,Category])=>({lat,lon,name,youtube,source:"TV Atlas",details:{Country:Country==='United States of America'?'United States':Country,Category}})),
     ...bc.map(([lat, lon, name, id]) => ({
       lat,
       lon,
