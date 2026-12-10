@@ -1,4 +1,4 @@
-import {check,record,working} from './health.js'
+import {check,record,working,mergeFrameChecks} from './health.js'
 import {cameraDirectory,publicNetworks,publisherDirectory} from './directory.js'
 import {cameraPlayer} from './media.js'
 const $ = id => document.getElementById(id)
@@ -36,7 +36,7 @@ function page(){
     if(p.image){
       const img=new Image();img.loading='lazy';img.alt=p.name;img.referrerPolicy='no-referrer'
       const hint=document.createElement('small')
-      const show=()=>{const last=check(p.image)?.last;hint.textContent=last?'Last frame loaded '+new Date(last).toLocaleString():'No frame checked here'}
+      const show=()=>{const last=check(p.image)?.last;hint.textContent=last?(check(p.image)?.central?'Server frame check ':'Last frame loaded ')+new Date(last).toLocaleString():'No frame checked here'}
       img.onload=()=>{record(p.image,true);show()}
       img.onerror=()=>{record(p.image,false);img.hidden=true;show()}
       show();img.src=p.image;card.append(img,hint)
@@ -71,3 +71,8 @@ document.querySelector('form').oninput=()=>{clearTimeout(timer);timer=setTimeout
 $('clear-filters').onclick=()=>{document.querySelector('form').reset();filter()}
 document.querySelector('form').onsubmit=e=>e.preventDefault()
 $('more').onclick=page;filter()
+
+fetch('/api/feed?layer=camera-health').then(r => r.ok ? r.json() : []).then(data => {
+  mergeFrameChecks(data)
+  if ($('working').checked) filter()
+}).catch(() => {})

@@ -9,3 +9,10 @@ export function record(id,ok){
   try{localStorage.setItem(key,JSON.stringify(records))}catch{}
 }
 export function working(id){const s=check(id);return s?.ok && Date.now()-s.at<15*60000}
+
+export function mergeFrameChecks(results) {
+  for (const {url, at, ok} of results) {
+    if (Number.isFinite(at) && at > (records[url]?.at || 0))
+      records[url] = {at, ok, central: true, last: ok ? at : records[url]?.last}
+  }
+}

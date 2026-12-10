@@ -45,7 +45,7 @@ export function cameraPlayer(body, p) {
     hls = null
     label.textContent = 'Loading snapshot…'
     const url = new URL(p.image)
-    if (!p.link && !p.stationary && img.src && !p.image.includes('images.data.gov.sg'))
+    if (!p.link && !p.stationary && img.src && !p.image?.includes('images.data.gov.sg'))
       url.searchParams.set('v', Math.floor(Date.now() / 60000))
     img.src = url.href
   }
@@ -107,7 +107,7 @@ export function cameraPlayer(body, p) {
   }
   const timer = setInterval(
     () => {
-      if (video.hidden && !document.hidden && !p.link && !p.image.includes('images.data.gov.sg'))
+      if (video.hidden && !document.hidden && !p.link && !p.image?.includes('images.data.gov.sg'))
         snapshot()
     },
     Math.max(1, parseInt(p.details?.Interval) || 2) * 60000,

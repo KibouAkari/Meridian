@@ -21,7 +21,7 @@ Open <http://127.0.0.1:3000>. Run `npm test` to check the feed adapters and map 
 | View | What you can do | How to read the data |
 | --- | --- | --- |
 | Atlas | Rotate the globe, select a flight, inspect its photo and follow its track in 3D. | Cyan traces received positions. Amber connects airports matched to the callsign. Aircraft motion between reports is estimated. |
-| Cameras | Filter 126,866 indexed listings by country, city or operator. Open footage in the directory. | Snapshots, clips and timelapses update at different rates. **Working now** records a successful image load in this browser within 15 minutes. |
+| Cameras | Filter 126,866 indexed listings by country, city or operator. Open footage in the directory. | Snapshots, clips and timelapses update at different rates. **Working now** includes snapshots checked by this browser or a small server sample within 15 minutes. |
 | Radio and receivers | Play supported radio stations and configured airport receivers. | A shared tower frequency can carry several aircraft. Operators must authorize streams for the receiver directory. |
 | Cyber overview | Select a country to see reports for the displayed period. | The map distinguishes recent published claims from its dated historical fallback. |
 
