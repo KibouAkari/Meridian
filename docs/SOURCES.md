@@ -77,4 +77,4 @@ TV Atlas / GeoDataViewer supplies 5,352 additional camera locations with YouTube
 
 The incident map refreshes aggregate Ransomware.live published claims on a thirty-minute interval and identifies the period shown. The dated Maryland fallback is a separate historical series. Country counts indicate reported victim geography. The fallback does not identify live events.
 
-KLAX offers an embedded airport broadcast with ATC via the publisher's [YouTube player](https://www.youtube.com/watch?v=OqL5m75jLh8). It covers a shared airport channel. Playback, program schedule and audio availability are controlled by the publisher. Meridian does not report a successful receiver check from iframe load alone.
+No airport receiver is currently configured. The KLAX airport video was removed because intelligible tower audio and receiver coverage could not be verified.

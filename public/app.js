@@ -1742,7 +1742,7 @@ catalogue('airports')
   .then((data) => {
     airportList = data.map(airport)
     rows.atc = airportList.filter((a) =>
-      licensedAudio[a.details.ICAO]?.url?.startsWith('https://') || licensedAudio[a.details.ICAO]?.youtube,
+      licensedAudio[a.details.ICAO]?.url?.startsWith('https://'),
     )
     if (enabled.has('atc')) load('atc')
   })

@@ -24,7 +24,7 @@ load('exploited','kev',data=>{
 const svg=document.getElementById('geography'), ns='http://www.w3.org/2000/svg'
 const names=new Intl.DisplayNames(['en'],{type:'region'})
 const norm=s=>s.toLowerCase().replace(/^united states of america$/,'united states').replace(/[^a-z]/g,'')
-async function getFile(name){const r=await fetch(name);if(!r.ok)throw Error();return r.json()}
+async function getFile(name){const r=await fetch(name,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();return r.json()}
 const atlas=await getFile('/world.json')
 function drawMap(counts){
   const picker=el('cyber-country'), previous=picker.value, shapes=new Map()
@@ -74,5 +74,8 @@ async function refresh(){
     el('map-status').textContent='Historical reports · January to October 2026 · University of Maryland. Recent geographic data unavailable.'
   }
 }
+const archive = await getFile('/incidents.json').catch(()=>[])
+drawMap(new Map(archive.map(([, ,name,months])=>[norm(name),months.reduce((a,b)=>a+b,0)])))
+el('map-status').textContent='Historical reports · January to October 2026 · University of Maryland. Checking recent claims…'
 await refresh()
 setInterval(()=>{if(!document.hidden)refresh().catch(()=>{})},1800000)
