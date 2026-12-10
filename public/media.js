@@ -9,7 +9,8 @@ export function cameraPlayer(body, p) {
     frame.title=p.name
     frame.loading='lazy'
     frame.allowFullscreen=true
-    frame.src=windy?'https://webcams.windy.com/webcams/public/embed/player/'+windy[1]+'/day':'https://www.youtube-nocookie.com/embed/'+p.youtube
+    frame.allow='autoplay; fullscreen'
+    frame.src=windy?'https://webcams.windy.com/webcams/public/embed/player/'+windy[1]+'/day?autoplay=1':'https://www.youtube-nocookie.com/embed/'+p.youtube+'?autoplay=1&mute=1&playsinline=1'
     box.append(frame)
     return ()=>frame.remove()
   }
@@ -44,7 +45,7 @@ export function cameraPlayer(body, p) {
     hls = null
     label.textContent = 'Loading snapshot…'
     const url = new URL(p.image)
-    if (!p.link && !p.stationary && img.src && !p.image.includes('images.data.gov.sg'))
+    if (!p.link && !p.stationary && img.src && !p.image?.includes('images.data.gov.sg'))
       url.searchParams.set('v', Math.floor(Date.now() / 60000))
     img.src = url.href
   }
@@ -71,11 +72,12 @@ export function cameraPlayer(body, p) {
     const fail = () => {
       if (!disposed) {
         snapshot()
+        play.hidden=false
         play.textContent = 'Retry video'
         label.textContent = 'Video unavailable · showing snapshot'
       }
     }
-    play.onclick = async () => {
+    const start = async () => {
       if (!video.hidden) return
       video.hidden = false
       img.hidden = true
@@ -94,14 +96,19 @@ export function cameraPlayer(body, p) {
           hls.attachMedia(video)
         }
         await video.play()
+        play.hidden=true
       } catch (e) {
-        if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') fail()
+        if(e.name === 'NotAllowedError'){video.hidden=true;img.hidden=false;play.hidden=false;label.textContent='Press play to allow video in this browser'}
+        else if(e.name !== 'AbortError') fail()
       }
     }
+    play.onclick=start
+    refresh.onclick=()=>{snapshot();play.hidden=false}
+    start()
   }
   const timer = setInterval(
     () => {
-      if (video.hidden && !document.hidden && !p.link && !p.image.includes('images.data.gov.sg'))
+      if (video.hidden && !document.hidden && !p.link && !p.image?.includes('images.data.gov.sg'))
         snapshot()
     },
     Math.max(1, parseInt(p.details?.Interval) || 2) * 60000,

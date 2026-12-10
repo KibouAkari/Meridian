@@ -11,6 +11,7 @@ export default async function handler(req, res) {
   try {
     const data = await feed(query)
     const ttl = {
+      'camera-health': 300,
       exploited: 3600,
       ransomware: 1800,
       satellites: 7200,

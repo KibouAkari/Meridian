@@ -1,59 +1,33 @@
-<img src="public/meridian-logo.webp" width="132" alt="Meridian globe, radio tower, satellite and aircraft">
+<p align="center"><img src="public/meridian-logo.webp" width="300" alt="Meridian globe, tower, satellite and aircraft"></p>
+<h1 align="center">Meridian</h1>
+<p align="center">An interactive Earth atlas for aircraft, ships, public cameras, radio and reported cyber incidents.</p>
+<p align="center"><a href="https://meridian-two-vert.vercel.app/">Open the atlas</a> · <a href="https://meridian-two-vert.vercel.app/cameras.html">Browse cameras</a> · <a href="https://meridian-two-vert.vercel.app/cyber.html">Explore cyber reports</a></p>
 
-# Meridian
+![Camera directory with country and city filters](docs/camera-directory.jpg)
 
-An interactive Earth atlas with a textured globe, street search, dated satellite imagery and independently selectable feeds. The launch view works with its bundled geography even when providers are offline. Zooming past the local overview loads a tiled globe with place, road and water labels. Select **3D** to tilt terrain and see buildings where mapped. Current activity comes from the individual layers.
+## Start locally
 
-## Explore
-
-[Atlas](https://meridian-two-vert.vercel.app/) · [Camera directory](https://meridian-two-vert.vercel.app/cameras.html) · [Airport receivers](https://meridian-two-vert.vercel.app/receivers.html) · [Cyber overview](https://meridian-two-vert.vercel.app/cyber.html)
-
-Camera cards preview operator snapshots or open embedded publisher players. **Working now** means this browser successfully loaded an image in the past fifteen minutes. The timestamp records receipt, not the camera exposure time. Cross-origin players cannot confirm individual frames.
-
-The cyber map groups published claims by reported victim country and displays its reporting period. During a provider outage it labels the historical edition. It does not infer network attack paths. Airport audio requires an operator-approved HTTPS receiver in `public/licensed-audio.js`. Playback status records checks on this device.
-
-[Contributing](CONTRIBUTING.md) · [Source register](docs/SOURCES.md) · [Verification notes](docs/VERIFICATION.md)
-
-## Run locally
-
-Use Node.js 24 LTS. The start script prepares local MapLibre assets. Basic viewing needs no account or database.
+Use Node.js 24 and run the following in the repository root.
 
 ```sh
 npm ci
 npm start
 ```
 
-Open <http://127.0.0.1:3000>. Use `npm test` for the offline regression suite. Live feeds need outbound HTTPS. Optional credentials can be loaded with `node --env-file=.env server.mjs`. Never put a secret in `public/`.
+Open <http://127.0.0.1:3000>. Run `npm test` to check the feed adapters and map calculations. Run `npm run build` to prepare the browser assets.
 
-## Try the atlas
+## What you can explore
 
-1. Rotate the globe by dragging. Scroll, pinch, or press the plus and minus buttons to zoom in place. Arrow keys rotate a focused globe. The home button resets the view.
-2. Select a small ringed dot to inspect its members. Filter by layer, name or identifier, or zoom into the group. Open a layer name and select **Browse** for all loaded entries, including objects on the far side of Earth.
-3. Type **Zurich** for accent-insensitive city suggestions. Choose a result with the arrow keys and Enter. Submit a street address to query Photon. Camera names, callsigns, aircraft registrations, MMSIs, satellite names, NORAD identifiers and airport codes are searchable.
-4. Select **Public cameras** and pick a country or the 20 closest cameras to the map centre. Choose **London cameras** and search for **Piccadilly Circus**. The card shows local time, a snapshot and a recent clip. California cameras with HLS feeds offer in-page live video. Availability depends on the operator.
-5. Select an aircraft without leaving your current view. **Follow** recentres on new reports. **Fit route** changes the framing on request. **Compact view** leaves more room for the map. A callsign lookup can supply the airline and route, and a matching registration may have a photo. Dashed lines estimate the route through the latest report. Solid blue tracks use observations received in the current browser session. Configured airport channels play in the card. The directory does not identify which aircraft is speaking.
-6. Visit the Gulf of Finland to inspect vessels. Select **Vessel details** for additional AIS metadata. Ship and satellite photos use matching identifiers where available. A labelled illustration appears otherwise.
-7. In **Satellites**, select **Find ISS** and **Show predicted orbit**. Use the catalogue selector for smaller constellations or science missions. Enable **Broadcast radio** to play supported HTTPS stations.
-8. In **Map**, switch between street tiles and daily satellite imagery. Select **Weather & radar** to see recent observations. The temperature card opens a 12 hour forecast for the centre. **Cyber events** shows monthly counts by affected country.
-
-## Coverage and prerequisites
-
-| Feature | What is implemented | Requirements and limits |
+| View | What you can do | How to read the data |
 | --- | --- | --- |
-| Globe and atlas | Offline overview, cloud-reduced Sentinel mosaic, Swiss aerial photography, terrain and buildings | WebGL 2 and network for detail. EOX 2024 imagery is for noncommercial use. The global layer stops adding pixels at tile zoom 14. Swiss coverage is finer. |
-| Street search and map | 34,270 indexed GeoNames entries plus Photon and OpenStreetMap tiles | Internet. Public services are capacity limited. |
-| Weather | Open-Meteo point conditions and hourly temperature, precipitation, gusts and thunderstorm outlook, RainViewer radar and frame selector | Modelled weather and radar observations have different timestamps and coverage. |
-| Satellite imagery | NASA GIBS daily VIIRS true colour imagery with date control | Swaths, darkness, clouds and processing latency affect availability. This is distinct from the globe texture. |
-| Aircraft | Regional ADS-B reports with callsign, registration, type, barometric altitude, speed, track and report time when provided | Approximately 250 nautical miles around the rounded centre. Reception, aircraft equipment and provider rules affect coverage. No airline schedule or booking data. |
-| Vessels | Finland AIS plus NYC Ferry and Boston MBTA ferry reports. Optional AISStream receiver | Worldwide-capable mode needs your AISStream key and a running relay. Coverage depends on receivers and configured areas. |
-| Satellites and ISS | Active, bright, station, weather, science, GPS, Galileo and Starlink GP catalogues, SGP4 positions, predicted orbit, object epoch and NORAD ID | CelesTrak availability. Predicted positions depend on element age. |
-| Cameras | 126,866 indexed listings including Japan, Hong Kong, Europe, southern Africa, North America and Oceania, plus Singapore and optional Windy | An individual district can request a refreshed feed. Windy requires an API key. Inventory and online status vary. No fixed camera count is claimed. |
-| Broadcast radio | Country browser, name search, native HTTPS player and map points where coordinates exist | Up to twenty pages of 5,000 candidates per query before filtering. Stations may go offline or use unsupported codecs. |
-| ATC and ISS audio | 7,829 searchable airports, configured channel markers and scheduled ARISS contacts | In-app audio is available when you supply a permitted public stream in `public/licensed-audio.js`. No continuous ISS voice feed is supplied. |
+| Atlas | Rotate the globe, select a flight, inspect its photo and follow its track in 3D. | Cyan traces received positions. Amber connects airports matched to the callsign. Aircraft motion between reports is estimated. |
+| Cameras | Filter 126,866 indexed listings by country, city or operator. Open footage in the directory. | Snapshots, clips and timelapses update at different rates. **Working now** includes snapshots checked by this browser or a small server sample within 15 minutes. |
+| Radio and receivers | Play supported radio stations and configured airport receivers. | A shared tower frequency can carry several aircraft. Operators must authorize streams for the receiver directory. |
+| Cyber overview | Select a country to see reports for the displayed period. | The map distinguishes recent published claims from its dated historical fallback. |
 
-## GitHub
+## Documentation
 
-[Repository](https://github.com/KibouAkari/Meridian) · [Hosted atlas](https://meridian-two-vert.vercel.app/)
+[Data sources](docs/SOURCES.md) · [Verification](docs/VERIFICATION.md) · [Contributing](CONTRIBUTING.md)
 
 ## Vercel
 

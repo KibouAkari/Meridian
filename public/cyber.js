@@ -27,6 +27,16 @@ const norm=s=>s.toLowerCase().replace(/^united states of america$/,'united state
 async function getFile(name){const r=await fetch(name);if(!r.ok)throw Error();return r.json()}
 const atlas=await getFile('/world.json')
 function drawMap(counts){
+  const picker=el('cyber-country'), previous=picker.value, shapes=new Map()
+  picker.replaceChildren(new Option('Select a country',''))
+  function select(name){
+    for(const marked of svg.querySelectorAll('.chosen'))marked.classList.remove('chosen')
+    picker.value=name
+    const shape=shapes.get(name)
+    if(shape)shape.classList.add('chosen')
+    el('country-detail').textContent=shape ? shape.getAttribute('aria-label') : 'Select a highlighted country for its count.'
+  }
+  picker.onchange=()=>select(picker.value)
   svg.replaceChildren()
   el('country-detail').textContent='Select a highlighted country for its count.'
   for(const f of atlas.features){
@@ -38,14 +48,17 @@ function drawMap(counts){
     if(count){
       const label=name+' · '+count.toLocaleString()+' reports'
       shape.setAttribute('tabindex','0');shape.setAttribute('aria-label',label)
-      const select=()=>{el('country-detail').textContent=label}
-      shape.onclick=shape.onfocus=select
+      shapes.set(name,shape)
+      shape.onclick=shape.onfocus=()=>select(name)
       const title=document.createElementNS(ns,'title');title.textContent=label;shape.append(title)
     }
     svg.append(shape)
   }
+  for(const name of [...shapes.keys()].sort()) picker.add(new Option(name,name))
+  if(shapes.has(previous))select(previous)
 }
 async function refresh(){
+  el('refreshed').textContent='Last check '+new Date().toLocaleString()
   try{
     const data=await getFile('/api/feed?layer=ransomware')
     list('groups',data.groups.map(([group,n])=>group+' · '+n))
@@ -55,7 +68,7 @@ async function refresh(){
     el('map-status').textContent='Reported victim countries · latest discovery '+data.latest.slice(0,10)
   }catch{
     if(!el('coverage').textContent.includes('past 30 days'))el('coverage').textContent='Recent claims unavailable.'
-    else el('coverage').textContent+=' · geographic refresh unavailable'
+    else el('coverage').textContent=el('coverage').textContent.split(' · ')[0]+' · geographic refresh unavailable'
     const archive=await getFile('/incidents.json')
     drawMap(new Map(archive.map(([, ,name,months])=>[norm(name),months.reduce((a,b)=>a+b,0)])))
     el('map-status').textContent='Historical reports · January to October 2026 · University of Maryland. Recent geographic data unavailable.'
