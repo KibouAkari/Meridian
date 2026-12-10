@@ -831,3 +831,8 @@ footer {
 #panel .view-nav a:hover,#panel .view-nav a:focus-visible { background:#173441; color:#96e9ed; }
 .camera video { width:100%; display:block; }
 .camera [hidden] { display:none; }
+
+.atlas-nav { display:flex; flex:none; align-items:stretch; gap:clamp(.3rem,2vw,2rem); padding:0 clamp(.6rem,2vw,2rem); background:#0c1924; border-bottom:1px solid #324957; }
+.atlas-nav a { display:grid; place-items:center; min-height:44px; padding:0 .6rem; text-decoration:none; font-size:14px; color:#b9cbd5; border-bottom:3px solid transparent; }
+.atlas-nav a[aria-current],.atlas-nav a:focus-visible,.atlas-nav a:hover { color:#e4ffff; border-bottom-color:#48d5db; }
+@media(max-width:560px){.atlas-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:0}.atlas-nav a{font-size:13px;padding:0 .15rem}}

@@ -1,3 +1,4 @@
+import {cameraFormat} from './camera-format.js'
 import {reconcile} from './flight-reports.js'
 import {routeLine} from './routes.js'
 import {plausibleEndpoints} from './routes.js'
@@ -52,6 +53,7 @@ let earth,
   view = 'World overview',
   countries = [],
   district = 0,
+  liveCameras = true,
   worldcams = false,
   airportList = [],
   cameraIndex,
@@ -104,7 +106,7 @@ function note(k, t) {
 let cameraTiles
 const tileKey=(lat,lon)=>Math.floor(lat / 5)+':'+Math.floor(lon / 5)
 function updateCameraTiles(){
-  if (!cameraTiles || !enabled.has('cameras') || worldcams || district) return []
+  if (liveCameras || !cameraTiles || !enabled.has('cameras') || worldcams || district) return []
   const nearby=[]
   for(let y=-1;y<=1;y++) for(let x=-1;x<=1;x++){
     const group=cameraTiles.get(tileKey(lat+y*5,((lon+x*5+540)%360)-180))
@@ -1170,6 +1172,9 @@ async function load(k) {
         if (!result.more || document.hidden) break
       }
       data = [...stations.values()]
+    } else if (k === 'cameras' && liveCameras) {
+      cameraIndex ??= cameraDirectory()
+      data = (await cameraIndex).filter(p => cameraFormat(p) === 'Live video')
     } else if (k === 'cameras' && !worldcams && district === 0) {
       extraIndex ??= publicNetworks().catch(() => [])
       cameraIndex ??= cameraDirectory()
@@ -1237,12 +1242,12 @@ async function load(k) {
         data=reconcile(rows.flights || [],data,params.flights,params.flights.wide)
         collectPositions(data)
       }
-      rows[k] = [...(directory[k] || []), ...data]
+      rows[k] = k === 'cameras' && liveCameras ? data : [...(directory[k] || []), ...data]
       note(
         k,
         data.length.toLocaleString() +
           (k === 'cameras'
-            ? worldcams
+            ? liveCameras ? ' direct stream listings' : worldcams
               ? ' nearby cameras'
               : district
                 ? ' · district ' + district
@@ -1273,7 +1278,7 @@ async function load(k) {
         draw()
         return
       }
-      rows[k] = directory[k] || []
+      rows[k] = k === 'cameras' && liveCameras ? [] : directory[k] || []
       if (k === 'radar') {
         frames = []
         radarFrame()
@@ -1373,18 +1378,22 @@ function options(k) {
     select(
       'Network',
       [
-        ['ca', 'Public networks'],
+        ['live', 'Direct live streams'],
+        ['ca', 'All camera formats'],
         ['world', 'Windy nearby · key required'],
       ],
-      worldcams ? 'world' : 'ca',
+      liveCameras ? 'live' : worldcams ? 'world' : 'ca',
       (v) => {
+        liveCameras = v === 'live'
+        if (liveCameras) district = 0
+        if (v === 'ca') loadPublisherTiles()
         worldcams = v === 'world'
         toggle(k, true)
         $('settings').close()
       },
     )
   }
-  if (k === 'cameras' && !worldcams)
+  if (k === 'cameras' && !liveCameras && !worldcams)
     select(
       'Coverage',
       [
@@ -1752,7 +1761,9 @@ catalogue('airports')
     airportList = directory.atc
   })
 
-publisherDirectory().then(records=>{
+let publisherLoad
+function loadPublisherTiles() {
+  publisherLoad ??= publisherDirectory().then(records=>{
   cameraTiles=new Map()
   for(const p of records){
     const key=tileKey(p.lat,p.lon)
@@ -1760,4 +1771,5 @@ publisherDirectory().then(records=>{
     cameraTiles.get(key).push({...p,kind:'cameras',color:specs.cameras[1]})
   }
   draw()
-}).catch(()=>status('Additional publisher directory unavailable'))
+}).catch(()=>{publisherLoad = null; status('Additional publisher directory unavailable')})
+}
