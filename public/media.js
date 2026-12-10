@@ -103,6 +103,7 @@ export function cameraPlayer(body, p) {
       }
     }
     play.onclick=start
+    refresh.onclick=()=>{snapshot();play.hidden=false}
     start()
   }
   const timer = setInterval(
