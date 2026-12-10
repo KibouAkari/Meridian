@@ -410,7 +410,7 @@ function moved() {
   draw()
   if (enabled.has('radar')) scheduleWeather()
   for (const k of [
-    ...(selectedFlight?.follow ? [] : ['flights']),
+    // Aircraft poll the latest viewport on their own provider-paced clock.
     'ships',
     ...(worldcams ? ['cameras'] : []),
   ])
@@ -775,7 +775,7 @@ function airportAudio(body, code) {
 async function flightCard(p, body, preview, id) {
   const card = el('section', null, body)
   const channels = el('section', null, body)
-  const near = nearestAirport(p, airportList)
+  const near = nearestAirport(p, rows.atc || [])
   if (near) {
     el('small', 'NEARBY AIRPORT AUDIO', channels)
     airportAudio(channels, near.details.ICAO)
@@ -793,8 +793,8 @@ async function flightCard(p, body, preview, id) {
       img.onload = () => {
         if (detailId === id) {
           preview.replaceChildren()
-          const a = link(preview, 'Aircraft photo · Airport-Data.com', credit)
-          a.prepend(img)
+          preview.append(img)
+          link(body, 'Photo credit · Airport-Data.com', credit).className = 'photo-credit'
         }
       }
       img.src = photo
@@ -820,7 +820,7 @@ async function flightCard(p, body, preview, id) {
       if ([r.from, r.to].some((c) => licensedAudio[c]))
         el('small', 'ROUTE AIRPORT AUDIO', channels)
       for (const code of new Set([r.from, r.to]))
-        if (code !== near?.details.ICAO) airportAudio(channels, code)
+        if (code !== near?.details.ICAO && licensedAudio[code]) airportAudio(channels, code)
     } else el('p', 'No route match for this callsign', card)
     fields(card, data.details)
   } catch {
@@ -856,7 +856,7 @@ function inspect(p) {
       if (selectedFlight.follow) centrePlane(selectedFlight.latest)
     })
     selectedFlight.followButton = follow
-    if (!rows.atc.length) el('small', 'No tower audio configured', strip)
+
     updatePlane()
   }
 
@@ -872,6 +872,7 @@ function inspect(p) {
   let preview
   if (['flights', 'ships', 'satellites'].includes(p.kind)) {
     preview = el('div', null, body)
+    if (p.kind === 'flights') {preview.className='aircraft-photo';body.prepend(preview)}
 
   }
   if (p.kind === 'flights') flightCard(p, body, preview, id)
@@ -956,7 +957,7 @@ function inspect(p) {
       }
     })
   }
-  if (p.kind === 'atc' && !audioURL) el('p', 'No authorized audio channel available here.', body)
+  if (p.kind === 'atc' && !audioURL) airportAudio(body,p.details.ICAO)
   if (p.kind === 'satellites')
     button('Show predicted orbit', body, () => {
       go(p.name, p.lat, p.lon, 3)
@@ -1084,7 +1085,7 @@ function toggle(k, on) {
   $('check-' + k).checked = on
 }
 async function load(k) {
-  if (!enabled.has(k) || document.hidden) return
+  if (!enabled.has(k) || document.hidden || (k === 'flights' && pending.flights)) return
   const seq = (versions[k] = (versions[k] || 0) + 1)
   pending[k] = true
   if (k === 'atc') {
@@ -1250,6 +1251,12 @@ async function load(k) {
       if (k === 'cameras' && district === 0 && !worldcams) cameraIndex = null
       if (k === 'radio' && rows.radio?.length) {
         note(k, 'Refresh failed · previous stations')
+        return
+      }
+      if (k === 'flights' && rows.flights?.length) {
+        rows.flights = rows.flights.filter(p => Date.now() - Date.parse(p.details?.Reported) < 180000)
+        note(k, rows.flights.length ? rows.flights.length + ' last known · retrying' : 'Waiting for new aircraft reports')
+        draw()
         return
       }
       rows[k] = directory[k] || []
@@ -1723,7 +1730,7 @@ catalogue('airports')
   .then((data) => {
     airportList = data.map(airport)
     rows.atc = airportList.filter((a) =>
-      licensedAudio[a.details.ICAO]?.url?.startsWith('https://'),
+      licensedAudio[a.details.ICAO]?.url?.startsWith('https://') || licensedAudio[a.details.ICAO]?.youtube,
     )
     if (enabled.has('atc')) load('atc')
   })

@@ -27,6 +27,15 @@ const norm=s=>s.toLowerCase().replace(/^united states of america$/,'united state
 async function getFile(name){const r=await fetch(name);if(!r.ok)throw Error();return r.json()}
 const atlas=await getFile('/world.json')
 function drawMap(counts){
+  const picker=el('cyber-country'), previous=picker.value, shapes=new Map()
+  picker.replaceChildren(new Option('Select a country',''))
+  function select(name){
+    for(const marked of svg.querySelectorAll('.chosen'))marked.classList.remove('chosen')
+    picker.value=name
+    const shape=shapes.get(name)
+    if(shape){shape.classList.add('chosen');el('country-detail').textContent=shape.getAttribute('aria-label')}
+  }
+  picker.onchange=()=>select(picker.value)
   svg.replaceChildren()
   el('country-detail').textContent='Select a highlighted country for its count.'
   for(const f of atlas.features){
@@ -38,12 +47,14 @@ function drawMap(counts){
     if(count){
       const label=name+' · '+count.toLocaleString()+' reports'
       shape.setAttribute('tabindex','0');shape.setAttribute('aria-label',label)
-      const select=()=>{el('country-detail').textContent=label}
-      shape.onclick=shape.onfocus=select
+      shapes.set(name,shape)
+      shape.onclick=shape.onfocus=()=>select(name)
       const title=document.createElementNS(ns,'title');title.textContent=label;shape.append(title)
     }
     svg.append(shape)
   }
+  for(const name of [...shapes.keys()].sort()) picker.add(new Option(name,name))
+  if(shapes.has(previous))select(previous)
 }
 async function refresh(){
   try{
