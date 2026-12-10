@@ -54,7 +54,7 @@ function page(){
     h.textContent=p.name
     const medium = p.format
     subtitle.textContent=[medium,p.details?.City || p.details?.Place,p.details?.Country,p.source].filter(Boolean).join(' · ')
-    if(p.image){
+    if(p.image && medium !== 'Live video'){
       const img=new Image();img.loading='lazy';img.alt=p.name;img.referrerPolicy='no-referrer'
       const hint=document.createElement('small')
       const show=()=>{const last=check(p.image)?.last;hint.textContent=last?(check(p.image)?.central?'Server frame check ':'Last frame loaded ')+new Date(last).toLocaleString():'No frame checked here'}
@@ -73,7 +73,9 @@ function page(){
       dispose=()=>{stop();box.remove();activeCard=null;dispose=null;control.textContent='View camera'}
     }
     if(p.format === 'Live video') observer.observe(card)
-    card.append(h,subtitle,control);chunk.append(card)
+    card.append(h,subtitle)
+    if (p.format === 'Live video') card.append(control)
+    chunk.append(card)
   }
   $('cards').append(chunk);offset+=36;$('more').hidden=offset>=matches.length
 }

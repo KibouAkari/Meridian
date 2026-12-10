@@ -826,6 +826,8 @@ async function flightCard(p, body, preview, id) {
       )
       el('small', 'CALLSIGN MATCH · ADSBDB', card)
       showRoute(p, r, card)
+      if (![r.from, r.to].some(c => licensedAudio[c]?.url))
+        el('p', 'Tower audio unavailable for ' + r.from + ' and ' + r.to + '. No approved receiver is configured for either airport.', channels)
       if ([r.from, r.to].some((c) => licensedAudio[c]))
         el('small', 'ROUTE AIRPORT AUDIO', channels)
       for (const code of new Set([r.from, r.to]))
@@ -877,7 +879,7 @@ function inspect(p) {
     logo.onerror=()=>logo.remove()
     logo.src=p.logo
   }
-  if (p.image || p.publisher || p.youtube) disposeMedia = cameraPlayer(body, p)
+  if (p.video || p.image || p.publisher || p.youtube) disposeMedia = cameraPlayer(body, p)
   let preview
   if (['flights', 'ships', 'satellites'].includes(p.kind)) {
     preview = el('div', null, body)
