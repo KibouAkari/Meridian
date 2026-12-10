@@ -387,3 +387,14 @@ test('Long route fit geometry includes the poleward apex and unwraps the date li
  assert.ok(Math.max(...coords.map(p=>p[0]))>50)
  assert.ok(Math.max(...coords.map(p=>p[1]))-Math.min(...coords.map(p=>p[1]))<110)
 })
+
+test('Live camera filter excludes clips, publisher players, timelapses and snapshots', async () => {
+  const {cameraFormat} = await import('../public/camera-format.js')
+  for (const [camera, format] of [
+    [{video:'https://example.org/live.m3u8'},'Live video'],
+    [{video:'https://example.org/latest.mp4'},'Recent clip'],
+    [{youtube:'abc'},'Publisher video'],
+    [{publisher:'https://www.windy.com/webcams/123'},'Timelapse'],
+    [{image:'frame.jpg'},'Snapshot'], [{},'Listing only']
+  ]) assert.equal(cameraFormat(camera),format)
+})

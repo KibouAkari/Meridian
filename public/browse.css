@@ -4,3 +4,18 @@
 header nav a,#more,article button{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #365268;padding:.47rem .95rem;background:#162a38;color:#e3f2fa;text-decoration:none}header nav a[aria-current=page],article button:hover{background:#164455;border-color:#68d5df}header>a{display:flex;align-items:center;font-size:1.3rem;font-weight:650;gap:.5rem}.brand-icon{width:4rem;height:2.7rem;object-fit:cover;object-position:center;mix-blend-mode:lighten}form{position:relative;padding:1rem;background:#102332;border:1px solid #2c485d;border-radius:14px}article{display:flex;flex-direction:column;gap:.5rem}article>button{align-self:flex-start;margin-top:auto}article>img{border-radius:8px}.camera iframe{min-height:155px}button:focus-visible,a:focus-visible{outline:2px solid #83edf2;outline-offset:3px}@media(prefers-reduced-motion:no-preference){article,.map-panel{animation:arrive .22s ease-out both}header nav a,article button,select,input{transition:background .16s,border-color .16s,transform .16s}header nav a:hover,article button:hover{transform:translateY(-2px)}@keyframes arrive{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
 [hidden]{display:none!important}
 .receiver-player{width:100%;max-width:52rem;aspect-ratio:16/9;border:0;border-radius:10px}.map-panel .chosen{fill:#5ee3e4;stroke:white;stroke-width:1.2}.country-picker{max-width:24rem}#reset{align-self:end;justify-self:start}
+
+header nav { gap:.25rem; padding:.2rem; border-radius:10px; background:#101f2b; }
+header nav a { background:transparent; border:0; border-radius:7px; min-height:44px; }
+#cards article { min-width:0; }
+#cards ol { padding-left:1.6rem; }
+#cards li { padding:.55rem 0; border-bottom:1px solid #293d48; }
+@media(max-width:650px) {
+  header nav { width:100%; display:grid; grid-template-columns:repeat(4,1fr); }
+  header nav a { padding:.3rem; }
+  form { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+  form select,form input { min-width:0; width:100%; }
+  form input[type=checkbox] { width:auto; }
+}
+
+summary { cursor:pointer; padding:.65rem .25rem; font-weight:600; }

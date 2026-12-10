@@ -820,3 +820,7 @@ footer {
 .brand img{width:76px;height:44px;object-fit:cover;mix-blend-mode:lighten}#panel .view-nav{display:flex;flex-wrap:wrap;gap:6px}.view-nav a,.photo-credit{display:inline-flex;align-items:center;text-decoration:none;border:1px solid #395364;border-radius:8px;background:#142934;padding:6px 10px}.aircraft-photo:empty{display:none}#inside .aircraft-photo img{width:100%;max-height:240px;object-fit:contain;background:#0b1720;border-radius:12px}.photo-credit{margin-top:1rem}#inside .aircraft-photo{margin-bottom:.8rem}@media(prefers-reduced-motion:no-preference){#detail:not([hidden]){animation:panel-in .22s ease-out}.view-nav a,.action{transition:background .15s,transform .15s}.view-nav a:hover,.action:hover{transform:translateY(-1px)}@keyframes panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
 
 .receiver-player{width:100%;max-width:52rem;aspect-ratio:16/9;border:0;border-radius:10px}.map-panel .chosen{fill:#5ee3e4;stroke:white;stroke-width:1.2}.country-picker{max-width:24rem}#reset{align-self:end;justify-self:start}
+
+#panel .view-nav { display:grid; gap:.25rem; margin:1rem 0; }
+#panel .view-nav a { border-radius:.4rem; padding:.65rem .85rem; justify-content:space-between; }
+#panel .view-nav a::after { content:'›'; color:#8dd9df; }
