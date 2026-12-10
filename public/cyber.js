@@ -57,6 +57,7 @@ function drawMap(counts){
   if(shapes.has(previous))select(previous)
 }
 async function refresh(){
+  el('refreshed').textContent='Last check '+new Date().toLocaleString()
   try{
     const data=await getFile('/api/feed?layer=ransomware')
     list('groups',data.groups.map(([group,n])=>group+' · '+n))
@@ -66,7 +67,7 @@ async function refresh(){
     el('map-status').textContent='Reported victim countries · latest discovery '+data.latest.slice(0,10)
   }catch{
     if(!el('coverage').textContent.includes('past 30 days'))el('coverage').textContent='Recent claims unavailable.'
-    else el('coverage').textContent+=' · geographic refresh unavailable'
+    else el('coverage').textContent=el('coverage').textContent.split(' · ')[0]+' · geographic refresh unavailable'
     const archive=await getFile('/incidents.json')
     drawMap(new Map(archive.map(([, ,name,months])=>[norm(name),months.reduce((a,b)=>a+b,0)])))
     el('map-status').textContent='Historical reports · January to October 2026 · University of Maryland. Recent geographic data unavailable.'

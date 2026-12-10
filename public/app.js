@@ -1,3 +1,5 @@
+import {reconcile} from './flight-reports.js'
+import {routeLine} from './routes.js'
 import {plausibleEndpoints} from './routes.js'
 import {receiver} from './receiver.js'
 import { aircraftCanvas, estimate } from './traffic.js'
@@ -669,6 +671,11 @@ function collectPositions(reports) {
 }
 function updatePlane() {
   if (document.hidden || !enabled.has('flights')) return
+  if(!pending.flights && rows.flights?.some(r=>r.lastKnown)){
+    const retained=rows.flights.filter(r=>r.lastKnown)
+    const age=Math.max(0,Math.floor((Date.now()-Math.max(...retained.map(r=>Date.parse(r.details.Reported))))/1000))
+    note('flights', rows.flights.length+' aircraft · '+retained.length+' last known · newest '+age+'s ago')
+  }
   const p = selectedFlight?.latest
   if (p) {
     const age = Math.floor((Date.now() - Date.parse(p.details.Reported)) / 1000)
@@ -702,9 +709,11 @@ function showRoute(p, r, body) {
   button('Fit route', body, () => {
     if (selectedFlight.follow) selectedFlight.followButton.click()
     const plane = selectedFlight.latest
-    const coords = [ends[0], [plane.lat, plane.lon], ends[1]]
-      .filter(Boolean)
-      .map(([a, b]) => [a, b + 360 * Math.round((plane.lon - b) / 360)])
+    const coords = routeLine(ends)
+    const middle = coords[Math.floor(coords.length/2)]
+    const unwrap = ([a,b]) => [a,b+360*Math.round((middle[1]-b)/360)]
+    coords.push(unwrap([plane.lat,plane.lon]))
+    for(const v of historyByPlane.get(selectedFlight.key)||[])coords.push(unwrap(v.pos))
     const bounds = L.latLngBounds(coords)
     if (mode === 'map') map.fitBounds(bounds, { maxZoom: 10, padding: [45, 60], animate: false })
     else if (mode === 'earth')
@@ -722,8 +731,8 @@ function showRoute(p, r, body) {
       )
     else {
       globeView.zoom = 1
-      lat = bounds.getCenter().lat
-      lon = bounds.getCenter().wrap().lng
+      lat = middle[0]
+      lon = ((middle[1]+540)%360)-180
       globeView.center(lat, lon)
       moved()
     }
@@ -1222,7 +1231,10 @@ async function load(k) {
       radarFrame()
       if (!frames.length) note(k, 'No radar frames')
     } else {
-      if (k === 'flights') collectPositions(data)
+      if (k === 'flights') {
+        data=reconcile(rows.flights || [],data,params.flights,params.flights.wide)
+        collectPositions(data)
+      }
       rows[k] = [...(directory[k] || []), ...data]
       note(
         k,
@@ -1254,7 +1266,7 @@ async function load(k) {
         return
       }
       if (k === 'flights' && rows.flights?.length) {
-        rows.flights = rows.flights.filter(p => Date.now() - Date.parse(p.details?.Reported) < 180000)
+        rows.flights = reconcile(rows.flights,[],{lat,lon},mode==='globe' || (mode==='earth' ? earth.map.getZoom() : map.getZoom())<7)
         note(k, rows.flights.length ? rows.flights.length + ' last known · retrying' : 'Waiting for new aircraft reports')
         draw()
         return

@@ -369,3 +369,21 @@ test('Aircraft thumbnails require a matched photo and an allowed credit URL',asy
   const args={layer:'aircraft-photo',hex:'abcdef'}
   assert.deepEqual(await run(args,{data:[{image:'https://outside.example/image',link:'https://airport-data.com/photo'}]}),{})
 })
+
+test('Flight refresh tolerates empty and stale replies and recovers across the date line',async()=>{
+  const {reconcile}=await import('../public/flight-reports.js')
+  const now=Date.now(), center={lat:50,lon:179}
+  const report=(age,lon)=>({lat:50,lon,details:{ICAO:'abc123',Reported:new Date(now-age).toISOString()}})
+  const old=report(40000,-179), recent=report(5000,179)
+  const missing=reconcile([old],[],center,false,now)
+  assert.equal(missing[0].lastKnown,true)
+  assert.equal(reconcile(missing,[report(60000,178)],center,false,now)[0].lon,-179)
+  assert.equal(reconcile(missing,[recent],center,false,now)[0].lastKnown,false)
+  assert.deepEqual(reconcile(missing,[],{lat:0,lon:0},false,now),[])
+  assert.deepEqual(reconcile(missing,[],center,false,now+181000),[])
+})
+test('Long route fit geometry includes the poleward apex and unwraps the date line',()=>{
+ const coords=routeLine([[35,140],[49,-123]])
+ assert.ok(Math.max(...coords.map(p=>p[0]))>50)
+ assert.ok(Math.max(...coords.map(p=>p[1]))-Math.min(...coords.map(p=>p[1]))<110)
+})

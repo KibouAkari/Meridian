@@ -3,6 +3,8 @@
 <p align="center">An interactive Earth atlas for aircraft, ships, public cameras, radio and reported cyber incidents.</p>
 <p align="center"><a href="https://meridian-two-vert.vercel.app/">Open the atlas</a> · <a href="https://meridian-two-vert.vercel.app/cameras.html">Browse cameras</a> · <a href="https://meridian-two-vert.vercel.app/cyber.html">Explore cyber reports</a></p>
 
+![Camera directory with country and city filters](docs/camera-directory.jpg)
+
 ## Start locally
 
 Use Node.js 24 and run the following in the repository root.
