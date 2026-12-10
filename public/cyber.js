@@ -33,7 +33,8 @@ function drawMap(counts){
     for(const marked of svg.querySelectorAll('.chosen'))marked.classList.remove('chosen')
     picker.value=name
     const shape=shapes.get(name)
-    if(shape){shape.classList.add('chosen');el('country-detail').textContent=shape.getAttribute('aria-label')}
+    if(shape)shape.classList.add('chosen')
+    el('country-detail').textContent=shape ? shape.getAttribute('aria-label') : 'Select a highlighted country for its count.'
   }
   picker.onchange=()=>select(picker.value)
   svg.replaceChildren()
