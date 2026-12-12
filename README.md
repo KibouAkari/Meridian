@@ -3,6 +3,10 @@
 <p align="center">An interactive Earth atlas for aircraft, ships, public cameras, radio and reported cyber incidents.</p>
 <p align="center"><a href="https://meridian-two-vert.vercel.app/">Open the atlas</a> · <a href="https://meridian-two-vert.vercel.app/cameras.html">Browse cameras</a> · <a href="https://meridian-two-vert.vercel.app/cyber.html">Explore cyber reports</a></p>
 
+![Two road cameras in the saved grid](docs/saved-grid.jpg)
+
+Select **Save camera** in the atlas or camera browser, then open **Grid** to monitor up to four views per page. Favourites stay in this browser. Only visible players run. Video latency and availability vary by operator.
+
 ![Camera directory with country and city filters](docs/camera-directory.jpg)
 
 ## Start locally
@@ -21,7 +25,9 @@ Open <http://127.0.0.1:3000>. Run `npm test` to check the feed adapters and map 
 | View | What you can do | How to read the data |
 | --- | --- | --- |
 | Atlas | Rotate the globe, select a flight, inspect its photo and follow its track in 3D. | Cyan traces received positions. Amber connects airports matched to the callsign. Aircraft motion between reports is estimated. |
-| Cameras | Search 3,301 distinct video URLs in Norway, Taiwan and the United States. | The atlas and directory use the same HLS and MJPEG feeds. An indexed location can be offline. |
+| Nearby | Explore the map centre or a selected location within 25, 100 or 250 km. | Includes airports and up to four nearest results per enabled category. |
+| Natural events | USGS earthquakes of magnitude 2.5+ in the last day and NASA EONET open events. | The observation time on the card can be earlier than the latest refresh. |
+| Cameras | Search 3,561 distinct video URLs in Norway, Taiwan and the United States. | The atlas and directory use the same HLS and MJPEG feeds. An indexed location can be offline. |
 | Radio and receivers | Select a flight to listen to an available nearby or route airport receiver. | A frequency can carry several aircraft. This release has no approved tower audio URLs configured. |
 | Cyber activity | Compare counts by country or switch to an animated simulation. | The reports view labels the time period and source. Simulated routes are fictional and independent of published reports. |
 

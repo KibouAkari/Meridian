@@ -14,10 +14,22 @@ export const specs = {
     '#599fe3',
     'Finnish waters plus NYC Ferry and Boston MBTA vessel reports. A configured AIS relay adds wider coverage near the view centre.',
   ],
+  airports: [
+    'Airports', '#d1c5ff',
+    'Airport locations and codes. Select an airport to explore nearby aircraft reports.',
+  ],
   satellites: [
     'Satellites',
     '#a3b6ff',
     'Positions calculated from CelesTrak orbital elements. Choose a smaller group for a clearer view.',
+  ],
+  quakes: [
+    'Earthquakes', '#ffc36b',
+    'USGS earthquakes of magnitude 2.5 and above over the past day. Checked every minute.',
+  ],
+  nature: [
+    'Natural events', '#f78568',
+    'NASA EONET open events from the last 30 days. Each marker uses the latest reported point. Checked every 15 minutes.',
   ],
   cyber: [
     'Cyber events',
@@ -41,10 +53,10 @@ export const specs = {
   ],
 }
 export const places = [
-  ['Tokyo rivers', 35.681, 139.78, 11],
+  ['Kristiansand', 58.14116, 7.93988, 11],
   ['Hong Kong', 22.316, 114.169, 12],
   ['Madrid', 40.42, -3.69, 11],
-  ['London cameras', 51.5096, -0.13484, 14],
+  ['Keelung', 25.13, 121.748, 12],
   ['Zürich Airport', 47.458, 8.555, 11],
   ['San Francisco Bay', 37.79, -122.39, 9],
   ['Gulf of Finland', 60.03, 24.91, 8],

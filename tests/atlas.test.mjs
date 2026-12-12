@@ -427,3 +427,34 @@ test('New video sources carry attribution, coordinates and browser permissions',
     assert.ok(hosts.includes(new URL(video).origin))
   }
 })
+
+test('USGS includes reviewed earthquakes and discards invalid locations and non-seismic records', async () => {
+  const sample = { geometry: {type:'Point', coordinates:[-120,35,12]},
+    properties: {mag:3.1, time:1700000000000, type:'earthquake', place:'Test', status:'reviewed'} }
+  const result = await run({layer:'quakes'}, {features:[
+    sample, {...sample, geometry:{type:'Point',coordinates:[181,4,2]}},
+    {...sample,properties:{...sample.properties,type:'quarry blast'}},
+  ]})
+  assert.equal(result.length,1)
+  assert.equal(result[0].details.Depth,'12 km')
+  assert.equal(result[0].lat,35)
+})
+
+test('NASA EONET uses the newest observed point even for unsorted tracks', async () => {
+  const newest = {type:'Point',date:'2026-12-12T05:00Z', coordinates:[8,47]}
+  const first = {...newest, date:'2026-12-11T05:00Z',coordinates:[6,45]}
+  const events = [{title:'Storm', geometry:[newest,first]}, {title:'Area',geometry:[{type:'Polygon'}]}]
+  const result = await run({layer:'nature'}, {events})
+  assert.equal(result.length,1)
+  assert.equal(result[0].details.Observed,newest.date)
+  assert.equal(result[0].lon,8)
+})
+
+test('Nearby selects the closest located records across the date line', async () => {
+  const {nearby} = await import('../public/nearby.js')
+  const here = {name:'Origin',lat:0,lon:179.9}
+  const records = [here, {name:'Far',lat:0,lon:120}, {name:'Unknown',lat:null,lon:180},
+    {name:'East',lat:0,lon:-179.9}, {name:'West',lat:0,lon:179.8}]
+  assert.deepEqual(nearby(here,records,25).map(r=>r.point.name),['West','East'])
+  assert.equal(nearby(here, records, 10).length,0)
+})

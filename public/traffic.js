@@ -117,7 +117,8 @@ export function aircraftCanvas(canvas) {
       ctx.save()
       ctx.translate(x, y)
       ctx.strokeStyle = '#0b1724'
-      ctx.fillStyle = selected ? '#fff4cd' : '#ffad5e'
+      const alert = members.find(m => ['7500', '7600', '7700'].includes(String(m.details?.Squawk)))
+      ctx.fillStyle = alert ? '#ff526b' : selected ? '#fff4cd' : '#ffad5e'
       ctx.lineWidth = 2
       if (!selected && (z < 5 || members.length > 1)) {
         ctx.beginPath()
@@ -132,7 +133,7 @@ export function aircraftCanvas(canvas) {
           ctx.fill()
           ctx.strokeStyle = '#ffa960'
           ctx.stroke()
-          ctx.fillStyle = '#fff4cd'
+          ctx.fillStyle = alert ? '#ff526b' : '#fff4cd'
           ctx.strokeStyle = '#081523'
         }
         ctx.rotate((((parseFloat(p.details.Track) || 0) - bearing) * Math.PI) / 180)
@@ -140,7 +141,8 @@ export function aircraftCanvas(canvas) {
         ctx.fill(path)
       }
       ctx.restore()
-      if (selected) label(x, y, p.name, '#ffbb78')
+      if (alert) label(x, y, alert.name + ' · ' + alert.details.Squawk, '#ff8695')
+      else if (selected) label(x, y, p.name, '#ffbb78')
     }
   }
   function hit(e) {

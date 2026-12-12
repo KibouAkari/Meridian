@@ -1,3 +1,4 @@
+import { favourites, saveButton } from './favourites.js'
 import { liveDirectory } from './camera-format.js'
 import { cameraPlayer } from './media.js'
 
@@ -7,9 +8,72 @@ const form = document.querySelector('form')
 let cameras = [], results = [], offset = 0
 let current, selected, dispose
 let visible = false
+let mode = 'browse'
+let start = 0
+const wallPlayers = new Map()
+const wallObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const player = wallPlayers.get(entry.target)
+    if (player) player.visible = entry.isIntersecting
+  }
+  playback()
+})
+
+function clearWall() {
+  wallObserver.disconnect()
+  for (const player of wallPlayers.values()) player.stop?.()
+  wallPlayers.clear()
+  $('wall-cameras').replaceChildren()
+}
+
+function showWall() {
+  clearWall()
+  const byUrl = new Map(cameras.map(camera => [camera.video, camera]))
+  const saved = [...favourites()].map(url => byUrl.get(url)).filter(Boolean)
+  if (start >= saved.length) start = Math.max(0, start - 4)
+  for (const camera of saved.slice(start, start + 4)) {
+    const card = document.createElement('article')
+    const screen = document.createElement('div')
+    screen.className = 'tile-screen'
+    const name = document.createElement('h2')
+    name.textContent = camera.name
+    const source = document.createElement('small')
+    source.textContent = camera.source
+    card.append(screen, name, source)
+    saveButton(card, camera, showWall)
+    $('wall-cameras').append(card)
+    wallPlayers.set(screen, { camera, visible: false })
+    wallObserver.observe(screen)
+  }
+  $('previous').disabled = start === 0
+  $('next').disabled = start + 4 >= saved.length
+  $('range').textContent = saved.length
+    ? (start + 1) + ' – ' + Math.min(start + 4, saved.length) + ' of ' + saved.length
+    : 'Save a camera in Browse to watch it here.'
+}
+
+function setMode(view) {
+  mode = view
+  for (const id of ['browse', 'saved', 'grid']) $(id).setAttribute('aria-pressed', id === view)
+  form.hidden = document.querySelector('.monitor').hidden = mode === 'grid'
+  $('wall').hidden = mode !== 'grid'
+  clearWall()
+  if (mode === 'grid') {
+    playback()
+    start = 0
+    showWall()
+  } else filter()
+}
+
 
 function playback() {
-  if (!visible || document.hidden || !current) {
+  for (const [screen, player] of wallPlayers) {
+    if (!player.visible || document.hidden) {
+      player.stop?.()
+      player.stop = null
+    } else if (!player.stop) player.stop = cameraPlayer(screen, player.camera)
+  }
+  if (mode === 'grid' || !visible || document.hidden || !current) {
     dispose?.()
     dispose = null
   } else if (!dispose) {
@@ -29,8 +93,10 @@ function choose(camera, button) {
   dispose?.()
   dispose = null
   current = camera
+  $('save').replaceChildren()
+  if (camera) saveButton($('save'), camera, () => { if (mode === 'saved') filter() })
   $('place').textContent = camera?.name || 'No locations found'
-  $('operator').textContent = camera ? [camera.details.Country, camera.source].join(' · ') : 'Try another country or search term.'
+  $('operator').textContent = camera ? [camera.details.Country, camera.source].join(' · ') : mode === 'saved' ? 'Save cameras in Browse or reset your filters.' : 'Try another country or search term.'
   $('viewer').classList.toggle('empty', !camera)
   playback()
 }
@@ -53,7 +119,8 @@ function page() {
 
 function filter() {
   const query = fold($('query').value.trim())
-  results = cameras.filter(camera =>
+  const saved = favourites()
+  results = cameras.filter(camera => (mode !== 'saved' || saved.has(camera.video)) &&
     (!$('country').value || camera.details.Country === $('country').value) && camera.search.includes(query))
   $('list').replaceChildren()
   $('status').textContent = results.length.toLocaleString() + ' camera locations'
@@ -68,6 +135,10 @@ try {
   for (const camera of cameras) camera.search = fold([camera.name, camera.source, camera.details.Place].join(' '))
   for (const country of [...new Set(cameras.map(c => c.details.Country))].sort())
     $('country').add(new Option(country, country))
+  for (const id of ['browse', 'saved', 'grid']) $(id).onclick = () => setMode(id)
+  $('previous').onclick = () => { start -= 4; showWall() }
+  $('next').onclick = () => { start += 4; showWall() }
+  window.addEventListener('storage', () => setMode(mode))
   let timer
   form.oninput = () => {
     clearTimeout(timer)
@@ -76,7 +147,8 @@ try {
   form.onreset = () => { clearTimeout(timer); setTimeout(filter, 0) }
   form.onsubmit = event => event.preventDefault()
   $('more').onclick = page
-  filter()
+  const url = new URL(location.href)
+  setMode(url.searchParams.get('view') === 'grid' ? 'grid' : 'browse')
 } catch {
   $('status').textContent = 'Camera directory unavailable. Reload to retry.'
 }

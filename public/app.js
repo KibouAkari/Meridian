@@ -1,3 +1,5 @@
+import { nearby } from './nearby.js'
+import { saveButton } from './favourites.js'
 import {liveDirectory} from './camera-format.js'
 import {reconcile} from './flight-reports.js'
 import {routeLine} from './routes.js'
@@ -33,7 +35,7 @@ const located = (p) =>
   Number.isFinite(p.lon) &&
   Math.abs(p.lat) <= 90 &&
   Math.abs(p.lon) <= 180
-const enabled = new Set(['cameras', 'flights']),
+const enabled = new Set(['cameras', 'flights', 'quakes']),
   rows = { ...directory },
   versions = {},
   pending = {},
@@ -825,6 +827,36 @@ async function flightCard(p, body, preview, id) {
     card.textContent = 'Flight lookup unavailable'
   }
 }
+function nearbyPanel(body, origin) {
+  const panel = el('details', null, body)
+  panel.className = 'nearby'
+  el('summary', 'Explore nearby', panel)
+  const radius = el('select', null, panel)
+  radius.setAttribute('aria-label', 'Search radius')
+  for (const distance of [25, 100, 250]) radius.add(new Option(distance + ' km', distance))
+  radius.value = '100'
+  const list = el('div', null, panel)
+  function refresh() {
+    list.replaceChildren()
+    const here = selectedFlight?.latest || origin
+    for (const kind of ['cameras', 'airports', 'flights', 'ships', 'radio', 'quakes', 'nature']) {
+      if (kind !== 'airports' && !enabled.has(kind)) continue
+      const records = kind === 'airports' ? airportList : rows[kind] || []
+      const results = nearby(here, records, Number(radius.value))
+      if (!results.length) continue
+      el('small', specs[kind][0].toUpperCase(), list)
+      for (const {point, distance} of results) {
+        const row = button(point.name, list, () => inspect({ ...point, kind }))
+        el('span', distance.toFixed(1) + ' km', row)
+      }
+    }
+    if (!list.children.length) el('p', 'No matching reports. Increase the radius or enable more layers.', list)
+  }
+  panel.ontoggle = () => { if (panel.open) refresh() }
+  radius.onchange = refresh
+  panel.open = ['nature', 'quakes', 'airports'].includes(origin.kind) || !origin.kind
+}
+
 function inspect(p) {
   closeDetail()
   const id = detailId,
@@ -866,7 +898,13 @@ function inspect(p) {
     logo.onerror=()=>logo.remove()
     logo.src=p.logo
   }
-  if (p.kind === 'cameras') disposeMedia = cameraPlayer(body, p)
+  if (p.kind === 'cameras') {
+    disposeMedia = cameraPlayer(body, p)
+    saveButton(body, p)
+    const grid = el('a', 'Camera grid', body)
+    grid.href = '/cameras.html?view=grid'
+    grid.className = 'action'
+  }
   let preview
   if (['flights', 'ships', 'satellites'].includes(p.kind)) {
     preview = el('div', null, body)
@@ -968,6 +1006,7 @@ function inspect(p) {
       'https://www.ariss.org/current-status-of-iss-stations.html',
     )
   if (!located(p)) return
+  nearbyPanel(body, p)
   button('View on map', body, () => go(p.name, p.lat, p.lon, p.kind === 'cameras' ? 14 : 8))
   const w = button('Local weather', body, async () => {
     w.disabled = true
@@ -979,6 +1018,9 @@ function inspect(p) {
       el('p', 'Open-Meteo · model time ' + data.time + ' UTC', body)
       fields(body, {
         Temperature: data.temperature_2m + ' °C',
+        'Feels like': data.apparent_temperature != null ? data.apparent_temperature + ' °C' : null,
+        Visibility: data.visibility != null ? (data.visibility / 1000).toFixed(1) + ' km' : null,
+        Gusts: data.wind_gusts_10m != null ? data.wind_gusts_10m + ' km/h' : null,
         Wind: data.wind_speed_10m + ' km/h',
         Humidity: data.relative_humidity_2m + '%',
         Precipitation: data.precipitation + ' mm',
@@ -1086,6 +1128,13 @@ async function load(k) {
   if (!enabled.has(k) || document.hidden || (k === 'flights' && pending.flights)) return
   const seq = (versions[k] = (versions[k] || 0) + 1)
   pending[k] = true
+  if (k === 'airports') {
+    rows.airports = airportList
+    note(k, airportList.length ? airportList.length.toLocaleString() + ' locations' : 'Waiting for airport data')
+    pending[k] = false
+    draw()
+    return
+  }
   if (k === 'atc') {
     note(k, rows.atc.length ? rows.atc.length + ' channels' : 'No authorized feeds configured')
     pending[k] = false
@@ -1162,7 +1211,12 @@ async function load(k) {
       data = await api(source, params[source] || {})
     }
     if (!here()) return
-    if (k === 'satellites') {
+    if (k === 'quakes' || k === 'nature') {
+      rows[k] = data
+      const period = k === 'quakes' ? ' in 24h' : ' open events'
+      note(k, data.length + period + ' · ' + new Date().toISOString().slice(11, 16) + ' UTC')
+      draw()
+    } else if (k === 'satellites') {
       worker?.terminate()
       worker = new Worker('/orbits.js')
       worker.onmessage = ({ data }) => {
@@ -1228,6 +1282,10 @@ async function load(k) {
         return load(k)
       }
       if (k === 'cameras') cameraIndex = null
+      if (['quakes', 'nature', 'ships'].includes(k) && rows[k]?.length) {
+        note(k, 'Refresh failed · previous reports')
+        return
+      }
       if (k === 'radio' && rows.radio?.length) {
         note(k, 'Refresh failed · previous stations')
         return
@@ -1450,7 +1508,13 @@ function options(k) {
   })
   $('settings').showModal()
 }
+const layerGroups = {
+  cameras: 'Movement & cameras',
+  quakes: 'Events & weather',
+  radio: 'Audio',
+}
 for (const [k, [name, color]] of Object.entries(specs)) {
+  if (layerGroups[k]) el('h2', layerGroups[k], $('layers'))
   const row = el('div', null, $('layers'))
   row.className = 'row'
   const b = el('button', null, row)
@@ -1459,13 +1523,18 @@ for (const [k, [name, color]] of Object.entries(specs)) {
   const dot = el('i', null, b)
   dot.style.setProperty('--color', color)
   const block = el('span', name, b)
-  controls[k] = el('small', enabled.has(k) ? 'Publisher directory' : 'Off', block)
+  controls[k] = el('small', enabled.has(k) ? 'Loading…' : 'Off', block)
   const cb = el('input', null, row)
   cb.type = 'checkbox'
   cb.id = 'check-' + k
   cb.setAttribute('aria-label', 'Show ' + name)
   cb.checked = enabled.has(k)
   cb.onchange = () => toggle(k, cb.checked)
+}
+$('near-here').onclick = () => {
+  $('panel').classList.remove('open')
+  $('mobileLayers').setAttribute('aria-expanded', 'false')
+  inspect({ lat, lon, name: 'Map centre', source: 'Locations from active layers and the airport directory' })
 }
 for (const [name, a, b, z] of places) {
   const p = el('button', name, $('places'))
@@ -1496,6 +1565,8 @@ function local(term) {
           p.details?.NORAD,
           p.details?.MMSI,
           p.details?.Camera,
+          p.details?.Place,
+          p.details?.Category,
         ]
           .filter(Boolean)
           .map(fold)
@@ -1514,7 +1585,7 @@ function local(term) {
       hits.push({ ...p, z: 5, detail: 'Country or territory', exact: fold(p.name) === q })
   if (q.length >= 3) {
     const a = airportList.find((p) => [p.details.ICAO, p.details.IATA].some((v) => fold(v) === q))
-    if (a) hits.push({ ...a, kind: 'atc', detail: a.source, exact: true })
+    if (a && !enabled.has('airports')) hits.push({ ...a, kind: 'airports', detail: a.source, exact: true })
   }
   return hits.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, 8)
 }
@@ -1649,6 +1720,8 @@ setInterval(() => {
   if (!document.hidden && enabled.has('satellites') && worker) worker.postMessage({})
 }, 10000)
 for (const [k, ms] of Object.entries({
+  quakes: 60000,
+  nature: 900000,
   ships: 90000,
   radar: 300000,
   cameras: 1800000,
@@ -1674,6 +1747,7 @@ globeView.center(lat, lon)
 caption()
 draw()
 load('cameras')
+load('quakes')
 load('flights')
 catalogue('airports')
   .then((data) => {
@@ -1682,6 +1756,7 @@ catalogue('airports')
       licensedAudio[a.details.ICAO]?.url?.startsWith('https://'),
     )
     if (enabled.has('atc')) load('atc')
+    if (enabled.has('airports')) load('airports')
   })
   .catch(() => {
     airportList = directory.atc

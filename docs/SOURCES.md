@@ -49,7 +49,7 @@ The city lookup derives from [GeoNames cities15000](https://download.geonames.or
 
 [adsbdb](https://www.adsbdb.com/) supplies aircraft and callsign information. [Airport-Data](https://airport-data.com/api/doc/) provides linked thumbnails. Routes can differ from an actual flight. [Wikidata](https://www.wikidata.org/) maps satellite catalogue numbers and MMSIs to Wikimedia Commons image records. Visible photo credits link to the source file and its licensing information. The category illustrations were generated for this project. The orbital eye uses the supplied artwork with a viewport around the emblem.
 
-[HLS.js](https://github.com/video-dev/hls.js) light 1.7.5 loads only for HLS video in browsers without native support. Its licence notice is bundled. Camera snapshots, clips and HLS streams are distinct media types. The airport layer shows configured in-app channels only. No LiveATC audio is bundled.
+[HLS.js](https://github.com/video-dev/hls.js) light 1.7.5 loads only for HLS video in browsers without native support. Its licence notice is bundled. Camera snapshots, clips and HLS streams are distinct media types. Airport locations and approved radio channels are separate layers. No LiveATC audio is bundled.
 
 ## Tiled globe and source comparison
 
@@ -81,6 +81,13 @@ No airport receiver is currently configured. The KLAX airport video was removed 
 
 ## Live camera selection
 
-The atlas and camera browser use distinct direct video URLs from Caltrans and a subset of [Live Environment Streams](https://github.com/william-ricchiuti/Live-Environment-Streams) by William Ricchiuti, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The December 2026 conversion to `public/live-roads.gz` retains exact coordinates, name, video URL, country, attribution and format for active HLS or MJPEG rows from four [reviewed sources](https://github.com/william-ricchiuti/Live-Environment-Streams/blob/main/SOURCES-REVIEW.md). The operators are Statens vegvesen (NLOD), Keelung City Government via TDX (Taiwan OGDL 1.0), Iowa Department of Transportation and State of Maryland (MDOT SHA CHART). Video is delivered by each operator. The catalogue licence applies to metadata.
+The atlas and camera browser use distinct direct video URLs from Caltrans and a subset of [Live Environment Streams](https://github.com/william-ricchiuti/Live-Environment-Streams) by William Ricchiuti, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The December 2026 conversion to `public/live-roads.gz` retains exact coordinates, name, video URL, country, attribution and format for active HLS or MJPEG rows from five [reviewed sources](https://github.com/william-ricchiuti/Live-Environment-Streams/blob/main/SOURCES-REVIEW.md). The operators are Statens vegvesen (NLOD), Keelung City Government via TDX (Taiwan OGDL 1.0), Iowa Department of Transportation, State of Maryland (MDOT SHA CHART) and [Delaware DOT](https://www.deldot.gov/). Video is delivered by each operator. The catalogue licence applies to metadata.
 
 The earlier snapshot, timelapse and publisher catalogues are excluded from both live views.
+
+
+## Natural events and local context
+
+[USGS](https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson) supplies the past day of magnitude 2.5+ earthquakes, refreshed each minute. [NASA EONET](https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=30&limit=500) supplies up to 500 open events from a 30 day query every 15 minutes. Meridian shows the latest reported point per event. Polygon-only events are omitted. Distance is measured along the globe to that point, which can differ from the edge of an affected area.
+
+[God’s Eye View](https://github.com/bilawalsidhu/gods-eye-view) informed the review of camera operators and event layers. Meridian loads the operator feeds independently. The 260 Delaware entries are distinct video URLs, with no guarantee of uninterrupted service.
