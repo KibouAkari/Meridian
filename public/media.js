@@ -4,6 +4,17 @@ export function cameraPlayer(body, camera) {
   const box = document.createElement('div')
   box.className = 'camera'
   body.append(box)
+  let stop
+  function restart() {
+    stop?.()
+    box.replaceChildren()
+    stop = mount(box, camera, restart)
+  }
+  restart()
+  return () => { stop(); box.remove() }
+}
+
+function mount(box, camera, restart) {
   if (cameraFormat(camera) !== 'Live video') {
     box.textContent = 'No direct live stream for this camera.'
     return () => box.remove()
@@ -36,16 +47,34 @@ export function cameraPlayer(body, camera) {
   let disposed = false
   let hls
   let timeout
-  function watch() {
+  let buffering
+  let failed = false
+  let lastTime = 0
+  function clearWatch() {
     clearTimeout(timeout)
+    clearTimeout(buffering)
+  }
+  function watch() {
+    clearWatch()
+    if (lastTime > 0) buffering = setTimeout(() => {
+      status.hidden = false
+      status.textContent = 'Buffering · video delayed'
+      status.style.background = '#07121a'
+      resume.hidden = false
+      resume.textContent = 'Reconnect'
+      resume.onclick = restart
+    }, 4000)
     timeout = setTimeout(fail, 25000)
   }
   watch()
   function fail() {
-    clearTimeout(timeout)
-    if (disposed) return
+    clearWatch()
+    if (disposed || failed) return
+    failed = true
     video.hidden = true
-    resume.hidden = true
+    resume.hidden = false
+    resume.textContent = 'Retry camera'
+    resume.onclick = restart
     status.hidden = false
     status.textContent = 'Live video unavailable.'
     hls?.stopLoad()
@@ -56,14 +85,19 @@ export function cameraPlayer(body, camera) {
     catch (error) {
       if (disposed || error.name === 'AbortError') return
       if (error.name !== 'NotAllowedError') return fail()
-      clearTimeout(timeout)
+      clearWatch()
       status.hidden = true
       resume.hidden = false
     }
   }
   resume.onclick = () => { watch(); play() }
-  video.ontimeupdate = () => { if (!video.paused && !video.hidden) watch() }
-  video.onplaying = () => { status.hidden = true; resume.hidden = true }
+  video.ontimeupdate = () => {
+    if (disposed || failed || video.paused || video.currentTime === lastTime) return
+    lastTime = video.currentTime
+    status.hidden = resume.hidden = true
+    watch()
+  }
+  video.onplaying = () => { if (!failed) status.hidden = resume.hidden = true }
   video.onerror = fail
   async function connect() {
     try {
@@ -91,13 +125,12 @@ export function cameraPlayer(body, camera) {
   connect()
   return () => {
     disposed = true
-    clearTimeout(timeout)
+    clearWatch()
     video.ontimeupdate = null
     video.onerror = video.onloadedmetadata = video.onplaying = null
     hls?.destroy()
     video.pause()
     video.removeAttribute('src')
     video.load()
-    box.remove()
   }
 }
