@@ -21,14 +21,20 @@ export function uniqueLiveCameras(cameras) {
 
 export async function liveDirectory() {
   const groups = await Promise.allSettled([
-    fetch('/live-roads.gz').then(async response => {
+    ...['/live-roads.gz', '/api/feed?layer=roads'].map(async path => {
+      let response
+      if (path.startsWith('/api')) {
+        try {
+          const update = await fetch(path, {signal: AbortSignal.timeout(1800)})
+          if (update.ok) return unpack(await update.json())
+        } catch {}
+        path = '/roads-extra.gz'
+      }
+      response = await fetch(path)
       if (!response.ok) throw Error('Camera catalogue unavailable')
       const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
       const rows = await new Response(stream).json()
-      const names = new Intl.DisplayNames(['en'], {type: 'region'})
-      return rows.map(([lat, lon, name, video, country, source, format]) => ({
-        lat, lon, name, video, source, format, details: {Country: names.of(country)},
-      }))
+      return unpack(rows)
     }),
     fetch('/california.json').then(async response => {
       if (!response.ok) throw Error('Caltrans catalogue unavailable')
@@ -39,6 +45,12 @@ export async function liveDirectory() {
       }))
     }),
   ])
+  function unpack(rows) {
+      const names = new Intl.DisplayNames(['en'], {type: 'region'})
+      return rows.map(([lat, lon, name, video, country, source, format]) => ({
+        lat, lon, name, video, source, format, details: {Country: names.of(country)},
+      }))
+  }
   const cameras = uniqueLiveCameras(groups.flatMap(group => group.value || []))
   if (!cameras.length) throw Error('No live camera sources')
   return cameras

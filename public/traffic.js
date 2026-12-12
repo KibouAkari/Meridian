@@ -34,7 +34,7 @@ export function aircraftCanvas(canvas) {
   const ctx = canvas.getContext('2d'),
     path = new Path2D(shapes.flights)
   let groups = []
-  function render(reports, project, z, selection, trail, bearing = 0) {
+  function render(reports, project, z, selection, trail, bearing = 0, historical = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       dpr = Math.min(devicePixelRatio, 2)
@@ -45,7 +45,7 @@ export function aircraftCanvas(canvas) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, w, h)
     const now = Date.now()
-    const xy = (p) => project(estimate(p, now))
+    const xy = (p) => project(historical ? p : estimate(p, now))
     const active = selection?.latest
     groups = cluster(
       reports.filter((p) => !active || p.details.ICAO !== selection.key),
@@ -117,7 +117,8 @@ export function aircraftCanvas(canvas) {
       ctx.save()
       ctx.translate(x, y)
       ctx.strokeStyle = '#0b1724'
-      ctx.fillStyle = selected ? '#fff4cd' : '#ffad5e'
+      const alert = members.find(m => ['7500', '7600', '7700'].includes(String(m.details?.Squawk)))
+      ctx.fillStyle = alert ? '#ff526b' : selected ? '#fff4cd' : '#ffad5e'
       ctx.lineWidth = 2
       if (!selected && (z < 5 || members.length > 1)) {
         ctx.beginPath()
@@ -132,7 +133,7 @@ export function aircraftCanvas(canvas) {
           ctx.fill()
           ctx.strokeStyle = '#ffa960'
           ctx.stroke()
-          ctx.fillStyle = '#fff4cd'
+          ctx.fillStyle = alert ? '#ff526b' : '#fff4cd'
           ctx.strokeStyle = '#081523'
         }
         ctx.rotate((((parseFloat(p.details.Track) || 0) - bearing) * Math.PI) / 180)
@@ -140,7 +141,8 @@ export function aircraftCanvas(canvas) {
         ctx.fill(path)
       }
       ctx.restore()
-      if (selected) label(x, y, p.name, '#ffbb78')
+      if (alert) label(x, y, alert.name + ' · ' + alert.details.Squawk, '#ff8695')
+      else if (selected) label(x, y, p.name, '#ffbb78')
     }
   }
   function hit(e) {

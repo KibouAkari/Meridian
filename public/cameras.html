@@ -4,22 +4,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/meridian-logo.webp">
 <title>Live cameras · Meridian</title>
-<link rel="stylesheet" href="/browse.css">
+<link rel="stylesheet" href="/browse.css"><link rel="stylesheet" href="/theme.css">
 <header>
   <a href="/"><img class="brand-icon" src="/meridian-logo.webp" alt="">Meridian</a>
-  <nav aria-label="Explore"><a href="/">Atlas</a><a aria-current="page" href="/cameras.html">Cameras</a><a href="/cyber.html">Cyber reports</a></nav>
+  <nav aria-label="Explore"><a href="/">Atlas</a><a aria-current="page" href="/cameras.html">Cameras</a><a href="/cyber.html">Cyber</a></nav>
 </header>
 <main class="camera-browser">
-  <h1>Live cameras</h1>
+  <div class="camera-heading">
+    <h1>Live cameras</h1>
+    <div class="mode-picker" role="group" aria-label="Camera view">
+      <button id="browse" aria-pressed="true">Browse</button>
+      <button id="saved" aria-pressed="false">Saved</button>
+      <button id="grid" aria-pressed="false">Grid</button>
+    </div>
+  </div>
+  <section id="wall" hidden>
+    <div id="wall-cameras"></div>
+    <div id="paging">
+      <button id="previous">Previous</button>
+      <span id="range" role="status"></span>
+      <button id="next">Next</button>
+    </div>
+  </section>
   <form role="search">
     <label>Country<select id="country"><option value="">All countries</option></select></label>
     <label>City, road or operator<input type="search" id="query" placeholder="Search locations"></label>
+    <label class="played"><input type="checkbox" id="played"> Played here in last 15 min</label>
     <button type="reset">Reset</button>
   </form>
   <div class="monitor">
     <section id="viewer" aria-label="Selected camera">
       <div id="screen"></div>
-      <h2 id="place"></h2>
+      <div class="camera-heading"><h2 id="place"></h2><div id="save"></div></div>
       <p id="operator"></p>
     </section>
     <section class="locations">
