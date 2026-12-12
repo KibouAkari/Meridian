@@ -398,3 +398,32 @@ test('Live camera filter excludes clips, publisher players, timelapses and snaps
     [{image:'frame.jpg'},'Snapshot'], [{},'Listing only']
   ]) assert.equal(cameraFormat(camera),format)
 })
+
+test('Live directory deduplicates endpoints and keeps distinct camera directions', async () => {
+  const {uniqueLiveCameras} = await import('../public/camera-format.js')
+  const cameras = [
+    {video:'https://EXAMPLE.org:443/north.m3u8'},
+    {video:'https://example.org/north.m3u8#duplicate'},
+    {video:'https://example.org/south.m3u8'},
+    {video:'https://example.org/feed', format:'mjpeg'},
+    {video:'http://example.org/feed.m3u8'},
+    {video:'https://example.org/day.mp4'},
+    {image:'https://example.org/frame.jpg'},
+  ]
+  assert.deepEqual(uniqueLiveCameras(cameras), [cameras[0], cameras[2], cameras[3]])
+})
+
+test('New video sources carry attribution, coordinates and browser permissions', async () => {
+  const {gunzipSync} = await import('node:zlib')
+  const rows = JSON.parse(gunzipSync(readFileSync('public/live-roads.gz')))
+  const config = JSON.parse(readFileSync('vercel.json'))
+  const csp = config.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value
+  assert.deepEqual(new Set(rows.map(row => row[4])),new Set(['US','NO','TW']))
+  for (const [lat,lon,name,video,,credit,format] of rows) {
+    assert.ok(name && credit && Math.abs(lat)<=90 && Math.abs(lon)<=180)
+    assert.ok(['mjpeg','hls'].includes(format))
+    const directive = format === 'mjpeg' ? 'img-src' : 'connect-src'
+    const hosts = csp.split(';').find(v => v.trim().startsWith(directive))
+    assert.ok(hosts.includes(new URL(video).origin))
+  }
+})

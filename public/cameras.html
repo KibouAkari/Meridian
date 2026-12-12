@@ -1,3 +1,33 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/meridian-logo.webp"><title>Camera directory · Meridian</title><link rel="stylesheet" href="/browse.css">
-<header><a href="/"><img class="brand-icon" src="/meridian-logo.webp" alt=""> Meridian</a><nav aria-label="Explore"><a href="/">Atlas</a> <a aria-current="page" href="/cameras.html">Cameras</a> <a href="/receivers.html">Receivers</a> <a href="/cyber.html">Cyber</a></nav></header>
-<main><h1>Camera directory</h1><form><label>Footage<select id="format"><option>Live video</option><option>Snapshot</option><option>Timelapse</option><option>Recent clip</option><option>Publisher video</option><option>Listing only</option><option value="">All formats</option></select></label><label>Country<select id="country"><option value="">All countries</option></select></label><label>City or place<input id="city" type="search"></label><label>Camera or operator<input type="search" id="name"></label><label><span><input type="checkbox" id="working"> Working now</span><small>Snapshot checked here or by Meridian within 15 minutes</small></label><button type="button" id="clear-filters">Clear filters</button></form><p id="status" role="status">Loading camera directories…</p><section id="cards"></section><button id="more" hidden>Show more cameras</button></main><script type="module" src="/browse.js"></script></html>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/meridian-logo.webp">
+<title>Live cameras · Meridian</title>
+<link rel="stylesheet" href="/browse.css">
+<header>
+  <a href="/"><img class="brand-icon" src="/meridian-logo.webp" alt="">Meridian</a>
+  <nav aria-label="Explore"><a href="/">Atlas</a><a aria-current="page" href="/cameras.html">Cameras</a><a href="/cyber.html">Cyber reports</a></nav>
+</header>
+<main class="camera-browser">
+  <h1>Live cameras</h1>
+  <form role="search">
+    <label>Country<select id="country"><option value="">All countries</option></select></label>
+    <label>City, road or operator<input type="search" id="query" placeholder="Search locations"></label>
+    <button type="reset">Reset</button>
+  </form>
+  <div class="monitor">
+    <section id="viewer" aria-label="Selected camera">
+      <div id="screen"></div>
+      <h2 id="place"></h2>
+      <p id="operator"></p>
+    </section>
+    <section class="locations">
+      <p id="status" role="status">Loading cameras…</p>
+      <div id="list"></div>
+      <button id="more" hidden>More locations</button>
+    </section>
+  </div>
+</main>
+<script type="module" src="/browse.js"></script>
+</html>

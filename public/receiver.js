@@ -1,11 +1,42 @@
-import {check,record} from './health.js'
-export function receiver(parent,code,channel){
-  const label=document.createElement('p')
-  if(!channel?.url?.startsWith('https://')) {label.textContent=code+' · no registered receiver';parent.append(label);return}
-  const audio=document.createElement('audio'),key='receiver:'+channel.url
-  audio.controls=true;audio.preload='none';audio.src=channel.url
-  function status(){const s=check(key);label.textContent=code+' · '+channel.credit+' · '+(s?(s.ok?'Player started in this browser':'Playback failed')+' '+new Date(s.at).toLocaleString():'Unchecked')}
-  audio.onplaying=()=>{record(key,true);status()}
-  audio.onerror=()=>{record(key,false);status()}
-  status();parent.append(label,audio)
+// Shared airport radio. The callsign alone cannot identify the active frequency.
+export function receiver(parent, code, channel) {
+  if (!channel?.url?.startsWith('https://')) return
+  const button = document.createElement('button')
+  const audio = document.createElement('audio')
+  const status = document.createElement('small')
+  status.setAttribute('role', 'status')
+  audio.preload = 'none'
+  button.className = 'action'
+  const title = code + ' · ' + (channel.channel || 'Tower')
+  button.textContent = 'Listen · ' + title
+  status.textContent = 'Shared frequency · ' + channel.credit
+  function reset(message) {
+    button.textContent = 'Listen · ' + title
+    status.textContent = message
+  }
+  audio.onplaying = () => {
+    button.textContent = 'Stop · ' + title
+    status.textContent = 'Shared frequency · ' + channel.credit + ' · started ' + new Date().toLocaleTimeString()
+  }
+  audio.onerror = () => {
+    if (audio.hasAttribute('src')) reset('Receiver unavailable · tap to retry')
+  }
+  audio.onended = () => reset('Transmission ended')
+  audio.onpause = () => reset('Stopped')
+  button.onclick = async () => {
+    if (!audio.paused) {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+      return
+    }
+    for (const other of parent.querySelectorAll('audio')) other.pause()
+    status.textContent = 'Connecting to ' + code
+    audio.src = channel.url
+    try { await audio.play() }
+    catch (error) {
+      if (error.name !== 'AbortError') reset('Receiver unavailable · tap to retry')
+    }
+  }
+  parent.append(button, status, audio)
 }

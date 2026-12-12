@@ -2,7 +2,7 @@ export const specs = {
   cameras: [
     'Public cameras',
     '#5ce4ee',
-    'Browse public road, river and weather cameras by country. Images refresh at the operator’s interval. Some locations also offer clips or live video.',
+    'Choose a country or find live road cameras near the map centre. Video availability depends on the operator.',
   ],
   flights: [
     'Aircraft',

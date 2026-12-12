@@ -1,4 +1,4 @@
-import {cameraFormat} from './camera-format.js'
+import {liveDirectory} from './camera-format.js'
 import {reconcile} from './flight-reports.js'
 import {routeLine} from './routes.js'
 import {plausibleEndpoints} from './routes.js'
@@ -10,9 +10,6 @@ import { signalCanvas } from './signals.js'
 import {
   airport,
   catalogue,
-  cameraDirectory,
-  publicNetworks,
-  publisherDirectory,
   nearestAirport,
 } from './directory.js'
 import { globe } from './globe.js'
@@ -52,12 +49,8 @@ let earth,
   lon = 9,
   view = 'World overview',
   countries = [],
-  district = 0,
-  liveCameras = true,
-  worldcams = false,
   airportList = [],
   cameraIndex,
-  extraIndex,
   disposeMedia,
   findISS = false,
   group = 'active',
@@ -103,17 +96,6 @@ function caption() {
 function note(k, t) {
   controls[k].textContent = t
 }
-let cameraTiles
-const tileKey=(lat,lon)=>Math.floor(lat / 5)+':'+Math.floor(lon / 5)
-function updateCameraTiles(){
-  if (liveCameras || !cameraTiles || !enabled.has('cameras') || worldcams || district) return []
-  const nearby=[]
-  for(let y=-1;y<=1;y++) for(let x=-1;x<=1;x++){
-    const group=cameraTiles.get(tileKey(lat+y*5,((lon+x*5+540)%360)-180))
-    if(group) nearby.push(...group)
-  }
-  return nearby
-}
 const prepared = new WeakMap()
 function all() {
   const points = []
@@ -126,7 +108,7 @@ function all() {
       )
     for (const p of prepared.get(rows[k])) points.push(p)
   }
-  return points.concat(updateCameraTiles())
+  return points
 }
 function draw() {
   cancelAnimationFrame(drawRequest)
@@ -416,7 +398,6 @@ function moved() {
   for (const k of [
     // Aircraft poll the latest viewport on their own provider-paced clock.
     'ships',
-    ...(worldcams ? ['cameras'] : []),
   ])
     if (enabled.has(k)) {
       clearTimeout(timers[k])
@@ -784,13 +765,19 @@ function airportAudio(body, code) {
   receiver(body,code,licensedAudio[code])
 }
 async function flightCard(p, body, preview, id) {
-  const card = el('section', null, body)
   const channels = el('section', null, body)
+  channels.className = 'tower-radio'
+  const card = el('section', null, body)
   const near = nearestAirport(p, rows.atc || [])
-  if (near) {
-    el('small', 'NEARBY AIRPORT AUDIO', channels)
-    airportAudio(channels, near.details.ICAO)
+  const codes = new Set()
+  function addChannel(code) {
+    if (!code || codes.has(code) || !licensedAudio[code]?.url?.startsWith('https://')) return
+    codes.add(code)
+    airportAudio(channels, code)
   }
+  addChannel(near?.details.ICAO)
+  const availability = el('small', 'Tower radio · no nearby receiver', channels)
+  availability.hidden = codes.size > 0
   if (!/^[a-f0-9]{6}$/i.test(p.details.ICAO)) return
   card.textContent = 'Looking up flight…'
   try {
@@ -828,12 +815,10 @@ async function flightCard(p, body, preview, id) {
       )
       el('small', 'CALLSIGN MATCH · ADSBDB', card)
       showRoute(p, r, card)
-      if (![r.from, r.to].some(c => licensedAudio[c]?.url))
-        el('p', 'Tower audio unavailable for ' + r.from + ' and ' + r.to + '. No approved receiver is configured for either airport.', channels)
-      if ([r.from, r.to].some((c) => licensedAudio[c]))
-        el('small', 'ROUTE AIRPORT AUDIO', channels)
-      for (const code of new Set([r.from, r.to]))
-        if (code !== near?.details.ICAO && licensedAudio[code]) airportAudio(channels, code)
+      addChannel(r.from)
+      addChannel(r.to)
+      availability.hidden = codes.size > 0
+      availability.textContent = 'Tower radio · no receiver for ' + r.from + ' or ' + r.to
     } else el('p', 'No route match for this callsign', card)
     fields(card, data.details)
   } catch {
@@ -881,7 +866,7 @@ function inspect(p) {
     logo.onerror=()=>logo.remove()
     logo.src=p.logo
   }
-  if (p.video || p.image || p.publisher || p.youtube) disposeMedia = cameraPlayer(body, p)
+  if (p.kind === 'cameras') disposeMedia = cameraPlayer(body, p)
   let preview
   if (['flights', 'ships', 'satellites'].includes(p.kind)) {
     preview = el('div', null, body)
@@ -1110,7 +1095,7 @@ async function load(k) {
   note(k, 'Updating…')
   const here = () => enabled.has(k) && versions[k] === seq
   try {
-    const source = k === 'cameras' && worldcams ? 'worldcams' : k
+    const source = k
     const params = {
       flights: {
         lat: Math.round(selectedFlight?.follow ? selectedFlight.latest.lat : lat),
@@ -1121,8 +1106,6 @@ async function load(k) {
             : 0,
       },
       ships: { lat: Math.round(lat), lon: Math.round(lon) },
-      worldcams: { lat: Math.round(lat), lon: Math.round(lon) },
-      cameras: { district },
       satellites: { group, compact: 1 },
       radio: { q: radioTerm },
     }
@@ -1172,28 +1155,9 @@ async function load(k) {
         if (!result.more || document.hidden) break
       }
       data = [...stations.values()]
-    } else if (k === 'cameras' && liveCameras) {
-      cameraIndex ??= cameraDirectory()
-      data = (await cameraIndex).filter(p => cameraFormat(p) === 'Live video')
-    } else if (k === 'cameras' && !worldcams && district === 0) {
-      extraIndex ??= publicNetworks().catch(() => [])
-      cameraIndex ??= cameraDirectory()
-      const expanded = extraIndex
+    } else if (k === 'cameras') {
+      cameraIndex ??= liveDirectory()
       data = await cameraIndex
-      if (!here()) return
-      rows.cameras = [...directory.cameras, ...data]
-      note(k, data.length.toLocaleString() + ' indexed')
-      draw()
-      const [extra, singapore] = await Promise.all([expanded, api('singapore').catch(() => [])])
-      data = [
-        ...data,
-        ...extra,
-        ...singapore.map((p) => ({ ...p, details: { ...p.details, Country: 'Singapore' } })),
-      ]
-      if (!extra.length && here()) {
-        extraIndex = null
-        status('Partial camera index · refresh to retry')
-      }
     } else {
       data = await api(source, params[source] || {})
     }
@@ -1242,16 +1206,12 @@ async function load(k) {
         data=reconcile(rows.flights || [],data,params.flights,params.flights.wide)
         collectPositions(data)
       }
-      rows[k] = k === 'cameras' && liveCameras ? data : [...(directory[k] || []), ...data]
+      rows[k] = [...(directory[k] || []), ...data]
       note(
         k,
         data.length.toLocaleString() +
           (k === 'cameras'
-            ? liveCameras ? ' direct stream listings' : worldcams
-              ? ' nearby cameras'
-              : district
-                ? ' · district ' + district
-                : ' cameras'
+            ? ' live camera locations'
             : k === 'ships'
               ? ' vessel reports'
               : k === 'flights'
@@ -1267,7 +1227,7 @@ async function load(k) {
         status('Full catalogue unavailable · loading bright satellites')
         return load(k)
       }
-      if (k === 'cameras' && district === 0 && !worldcams) cameraIndex = null
+      if (k === 'cameras') cameraIndex = null
       if (k === 'radio' && rows.radio?.length) {
         note(k, 'Refresh failed · previous stations')
         return
@@ -1278,7 +1238,7 @@ async function load(k) {
         draw()
         return
       }
-      rows[k] = k === 'cameras' && liveCameras ? [] : directory[k] || []
+      rows[k] = directory[k] || []
       if (k === 'radar') {
         frames = []
         radarFrame()
@@ -1295,9 +1255,7 @@ async function load(k) {
       note(
         k,
         k === 'cameras'
-          ? worldcams
-            ? 'Nearby feed unavailable · check key'
-            : 'Directory · feed unavailable'
+          ? 'Camera directory unavailable'
           : 'Source unavailable',
       )
       draw()
@@ -1374,38 +1332,6 @@ function options(k) {
       )
     })
   }
-  if (k === 'cameras') {
-    select(
-      'Network',
-      [
-        ['live', 'Direct live streams'],
-        ['ca', 'All camera formats'],
-        ['world', 'Windy nearby · key required'],
-      ],
-      liveCameras ? 'live' : worldcams ? 'world' : 'ca',
-      (v) => {
-        liveCameras = v === 'live'
-        if (liveCameras) district = 0
-        if (v === 'ca') loadPublisherTiles()
-        worldcams = v === 'world'
-        toggle(k, true)
-        $('settings').close()
-      },
-    )
-  }
-  if (k === 'cameras' && !liveCameras && !worldcams)
-    select(
-      'Coverage',
-      [
-        [0, 'All networks'],
-        ...Array.from({ length: 12 }, (_, i) => [i + 1, 'Caltrans district ' + (i + 1)]),
-      ],
-      district,
-      (v) => {
-        district = +v
-        toggle(k, true)
-      },
-    )
   if (k === 'satellites') {
     select(
       'Catalogue',
@@ -1760,16 +1686,3 @@ catalogue('airports')
   .catch(() => {
     airportList = directory.atc
   })
-
-let publisherLoad
-function loadPublisherTiles() {
-  publisherLoad ??= publisherDirectory().then(records=>{
-  cameraTiles=new Map()
-  for(const p of records){
-    const key=tileKey(p.lat,p.lon)
-    if(!cameraTiles.has(key)) cameraTiles.set(key,[])
-    cameraTiles.get(key).push({...p,kind:'cameras',color:specs.cameras[1]})
-  }
-  draw()
-}).catch(()=>{publisherLoad = null; status('Additional publisher directory unavailable')})
-}
