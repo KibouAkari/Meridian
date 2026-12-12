@@ -13,6 +13,7 @@ import { cameraPlayer } from './media.js'
 import { signalCanvas } from './signals.js'
 import {
   airport,
+  publicNetworks,
   catalogue,
   nearestAirport,
 } from './directory.js'
@@ -774,8 +775,10 @@ let selectedFlight,
 const historyByPlane = new Map()
 function hit(event) {
   const planes = traffic.hit(event)
-  if (!planes) return (mode === 'globe' ? globeView : mapSignals).hit(event)
-  return planes.map((p) => ({ ...p, kind: 'flights', color: specs.flights[1] }))
+  const markers = (mode === 'globe' ? globeView : mapSignals).hit(event, planes ? 6 : 17)
+  if (!planes) return markers
+  const flights = planes.map((p) => ({ ...p, kind: 'flights', color: specs.flights[1] }))
+  return markers?.some(p=>p.kind==='cameras'||p.kind==='stills') ? flights.concat(markers) : flights
 }
 function renderTraffic() {
   const flat = (p) => {
@@ -968,6 +971,8 @@ async function flightCard(p, body, preview, id) {
   }
   addChannel(near?.details.ICAO)
   const availability = el('small', 'No approved local tower feed', channels)
+  const disclaimer = el('small','Airport channel shared by all aircraft. The selected pilot may be on another frequency.',channels)
+  disclaimer.hidden = !codes.size
   availability.hidden = codes.size > 0
   if (!/^[a-f0-9]{6}$/i.test(p.details.ICAO)) return
   card.textContent = 'Looking up flight…'
@@ -1009,6 +1014,7 @@ async function flightCard(p, body, preview, id) {
       addChannel(r.from)
       addChannel(r.to)
       availability.hidden = codes.size > 0
+      disclaimer.hidden = !codes.size
       availability.textContent = 'Tower radio · no receiver for ' + r.from + ' or ' + r.to
     } else el('p', 'No route match for this callsign', card)
     fields(card, data.details)
@@ -1028,7 +1034,7 @@ function nearbyPanel(body, origin) {
   function refresh() {
     list.replaceChildren()
     const here = selectedFlight?.latest || origin
-    for (const kind of ['cameras', 'airports', 'flights', 'ships', 'radio', 'quakes', 'nature']) {
+    for (const kind of ['cameras', 'stills', 'airports', 'flights', 'ships', 'radio', 'quakes', 'nature']) {
       if (kind !== 'airports' && !enabled.has(kind)) continue
       const records = kind === 'airports' ? airportList : rows[kind] || []
       const results = nearby(here, records, Number(radius.value))
@@ -1111,6 +1117,7 @@ function inspect(p) {
     logo.onerror=()=>logo.remove()
     logo.src=p.logo
   }
+  if (p.kind === 'stills') disposeMedia = cameraPlayer(body,p)
   if (p.kind === 'cameras') {
     disposeMedia = cameraPlayer(body, p)
     saveButton(body, p)
@@ -1341,7 +1348,7 @@ function toggle(k, on) {
   $('check-' + k).checked = on
 }
 async function load(k) {
-  if (!enabled.has(k) || document.hidden || (k === 'flights' && pending.flights)) return
+  if (!enabled.has(k) || document.hidden || (k === 'flights' && pending.flights) || (k === 'radar' && replay)) return
   const seq = (versions[k] = (versions[k] || 0) + 1)
   pending[k] = true
   if (k === 'airports') {
@@ -1420,6 +1427,13 @@ async function load(k) {
         if (!result.more || document.hidden) break
       }
       data = [...stations.values()]
+    } else if (k === 'stills') {
+      const photos = await publicNetworks()
+      if (!here()) return
+      rows.stills = photos
+      note(k, photos.length.toLocaleString() + ' photo locations')
+      draw()
+      return
     } else if (k === 'cameras') {
       cameraIndex ??= liveDirectory()
       data = await cameraIndex
@@ -1501,7 +1515,7 @@ async function load(k) {
         return load(k)
       }
       if (k === 'cameras') cameraIndex = null
-      if (['quakes', 'nature', 'ships'].includes(k) && rows[k]?.length) {
+      if (['quakes', 'nature', 'ships','cameras','stills'].includes(k) && rows[k]?.length) {
         note(k, 'Refresh failed · previous reports')
         return
       }
@@ -1517,6 +1531,10 @@ async function load(k) {
       }
       rows[k] = directory[k] || []
       if (k === 'radar') {
+        if (replay || frames.length) {
+          note(k, 'Refresh failed · previous radar frames')
+          return
+        }
         frames = []
         radarFrame()
       }
@@ -1570,9 +1588,9 @@ function options(k) {
     s.value = value
     s.onchange = () => change(s.value)
   }
-  if (k === 'cameras' && enabled.has(k) && rows.cameras?.length) {
+  if (['cameras','stills'].includes(k) && enabled.has(k) && rows[k]?.length) {
     const buckets = new Map()
-    for (const p of rows.cameras) {
+    for (const p of rows[k]) {
       const country = p.details?.Country || 'Other locations'
       if (!buckets.has(country)) buckets.set(country, [])
       buckets.get(country).push(p)
@@ -1601,7 +1619,7 @@ function options(k) {
     )
     button('Closest 20 to map centre', box, () => {
       const centre = L.latLng(lat, lon)
-      const items = rows.cameras
+      const items = rows[k]
         .map((p) => [centre.distanceTo([p.lat, p.lon]), p])
         .sort((a, b) => a[0] - b[0])
         .slice(0, 20)
@@ -1751,6 +1769,17 @@ for (const [k, [name, color]] of Object.entries(specs)) {
   cb.checked = enabled.has(k)
   cb.onchange = () => toggle(k, cb.checked)
 }
+function showLayers(keys) {
+  exitReplay()
+  closeDetail()
+  for (const k of Object.keys(specs)) {
+    if (enabled.has(k)!==keys.includes(k)) toggle(k,keys.includes(k))
+  }
+  $('panel').classList.remove('open')
+  $('mobileLayers').setAttribute('aria-expanded','false')
+}
+$('camera-focus').onclick=()=>showLayers(['cameras','stills'])
+$('traffic-focus').onclick=()=>showLayers(['flights','ships','satellites','radio','atc','cameras'])
 $('near-here').onclick = () => {
   $('panel').classList.remove('open')
   $('mobileLayers').setAttribute('aria-expanded', 'false')
@@ -1760,7 +1789,10 @@ for (const [name, a, b, z] of places) {
   const p = el('button', name, $('places'))
   p.className = 'preset'
   el('span', '›', p)
-  p.onclick = () => go(name, a, b, z)
+  p.onclick = () => {
+    if (name === 'Japan coast') showLayers(['cameras','stills'])
+    go(name, a, b, z)
+  }
 }
 function fold(s) {
   return String(s || '')
@@ -1942,7 +1974,7 @@ async function search(submit,scope) {
   if (id !== searchId) return
   display(submit)
   if (submit) {
-    const stations = api('radio',{q:term,scope:'all'}).then(data => {
+    const stations = api('radio',{q:term,scope:'all',page:0}).then(data => {
       if (id!==searchId) return
       matches.push(...data.stations.slice(0,4).map(p=>({...p,kind:'radio',detail:'Radio · '+p.details.Country})))
       display(true)

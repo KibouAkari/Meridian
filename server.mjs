@@ -2,6 +2,7 @@ import http from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import coast from './api/coast.mjs'
 import handler from './api/feed.mjs'
 const root = fileURLToPath(new URL('./public/', import.meta.url))
 const config = JSON.parse(await readFile(new URL('./vercel.json', import.meta.url)))
@@ -20,6 +21,7 @@ http
     for (const h of config.headers[0].headers) res.setHeader(h.key, h.value)
     try {
       const uri = new URL(req.url, 'http://localhost')
+      if (uri.pathname === '/api/coast') return await coast(req,res)
       if (uri.pathname === '/api/feed') return await handler(req, res)
       const file = path.resolve(
         root,

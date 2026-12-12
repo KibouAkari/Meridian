@@ -1,8 +1,12 @@
 export const specs = {
   cameras: [
-    'Public cameras',
+    'Video cameras',
     '#5ce4ee',
     'Choose a country or find live road cameras near the map centre. Video availability depends on the operator.',
+  ],
+  stills: [
+    'Camera photos', '#ffd685',
+    'Latest images from public operators, including Japanese road cameras. Capture times may be unavailable.',
   ],
   flights: [
     'Aircraft',
@@ -60,6 +64,7 @@ export const places = [
   ['Zürich Airport', 47.458, 8.555, 11],
   ['San Francisco Bay', 37.79, -122.39, 9],
   ['Gulf of Finland', 60.03, 24.91, 8],
+  ['Japan coast', 45.52138889, 141.9363889, 9],
   ['Tokyo Bay', 35.48, 139.85, 9],
 ]
 export const directory = { cameras: [], atc: [] }

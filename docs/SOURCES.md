@@ -94,6 +94,12 @@ The earlier snapshot, timelapse and publisher catalogues are excluded from both 
 
 ## Additional road networks
 
-The roads endpoint checks the [Live Environment Streams export](https://github.com/william-ricchiuti/Live-Environment-Streams) by William Ricchiuti (CC BY 4.0) on demand with a daily cache. The subset includes Minnesota DOT and Dinas Perhubungan in Tasikmalaya and Yogyakarta. The upstream review classifies these public agency listings as provisional. Each operator serves its own footage. The packaged fallback contains 973 Minnesota and 101 Indonesian entries. The importer limits protocols, hosts, formats, status and coordinates and deduplicates URLs.
+The roads endpoint checks the [Live Environment Streams export](https://github.com/william-ricchiuti/Live-Environment-Streams) by William Ricchiuti (CC BY 4.0) on demand with a daily cache. The subset includes Minnesota DOT and Dinas Perhubungan in Tasikmalaya and Yogyakarta. The upstream review classifies these public agency listings as provisional. Each operator serves its own footage. The packaged fallback includes 973 Minnesota and 101 Indonesian entries plus 2,092 entries across Virginia DOT, Seattle DOT, Louisiana DOTD and Hawaii DOT. The importer limits protocols, hosts, formats, status and coordinates and deduplicates URLs.
 
 Opening a player checks playback in that browser. The HLS player rejects ended playlists and timestamps over three minutes old or over a minute into the future where available. Missing capture times remain unknown. The recent playback filter uses successful local checks from the last fifteen minutes. It does not establish that every camera is online or that an operator broadcasts without delay.
+
+## Japan
+
+The camera index uses Argus metadata credited above. Meridian adapts [Japan Coast Guard](https://www6.kaiho.mlit.go.jp/) playlists under its [terms of use](https://www6.kaiho.mlit.go.jp/info/mics_terms.html). The server limits requests to the indexed stations, rewrites paths, converts Japan Standard Time in segment names to UTC and serves the latest 30 segments. Segments older than two minutes are rejected. Each viewer uses server bandwidth and may request a segment every second. Monitor usage before scaling up. The 72 stations are listings. Playback varies by site and time.
+
+Photos include 29 Japanese MLIT locations. The river service that disallows automated access is excluded. The browser reloads images once per minute while displayed. Operator update intervals vary.

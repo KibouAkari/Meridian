@@ -1,5 +1,6 @@
 import { videoHealth, working } from './health.js'
 import { favourites, saveButton } from './favourites.js'
+import { publicNetworks } from './directory.js'
 import { liveDirectory } from './camera-format.js'
 import { cameraPlayer } from './media.js'
 
@@ -51,12 +52,24 @@ function showWall() {
   $('next').disabled = start + 4 >= saved.length
   $('range').textContent = saved.length
     ? (start + 1) + ' – ' + Math.min(start + 4, saved.length) + ' of ' + saved.length
-    : 'Save a camera in Browse to watch it here.'
+    : 'Save a camera in Video to watch it here.'
 }
 
+let photos, loadPhotos
+function index(items) {
+  for (const camera of items) camera.search = fold([camera.name,camera.source,camera.details.Place,camera.details.Country].join(' '))
+  return items
+}
 function setMode(view) {
+  const changeSource = (mode==='photos') !== (view==='photos')
+  if (changeSource) {
+    $('query').value = ''
+    $('played').checked = false
+    $('country').replaceChildren(new Option('All countries',''))
+  }
   mode = view
-  for (const id of ['browse', 'saved', 'grid']) $(id).setAttribute('aria-pressed', id === view)
+  document.querySelector('h1').textContent = mode === 'photos' ? 'Camera photos' : 'Live cameras'
+  for (const id of ['browse', 'photos', 'saved', 'grid']) $(id).setAttribute('aria-pressed', id === view)
   form.hidden = document.querySelector('.monitor').hidden = mode === 'grid'
   $('wall').hidden = mode !== 'grid'
   clearWall()
@@ -64,7 +77,29 @@ function setMode(view) {
     playback()
     start = 0
     showWall()
-  } else filter()
+  } else {
+    document.querySelector('.played').hidden = mode === 'photos'
+    if (mode === 'photos' && !photos) {
+      choose(null)
+      $('list').replaceChildren()
+      $('more').hidden = true
+      $('status').textContent = 'Loading photo locations…'
+      loadPhotos ??= publicNetworks().then(index)
+      loadPhotos.then(items=>{
+        photos = items
+        if (mode === 'photos') setMode(mode)
+      }).catch(()=>{
+        loadPhotos = null
+        if (mode==='photos') $('status').textContent = 'Photo directory unavailable'
+      })
+      return
+    }
+    const items = mode==='photos' ? photos : cameras
+    if ($('country').options.length===1)
+      for (const country of [...new Set(items.map(c=>c.details.Country))].sort())
+        $('country').add(new Option(country,country))
+    filter()
+  }
 }
 
 
@@ -96,9 +131,9 @@ function choose(camera, button) {
   dispose = null
   current = camera
   $('save').replaceChildren()
-  if (camera) saveButton($('save'), camera, () => { if (mode === 'saved') filter() })
+  if (camera?.video) saveButton($('save'), camera, () => { if (mode === 'saved') filter() })
   $('place').textContent = camera?.name || 'No locations found'
-  $('operator').textContent = camera ? [camera.details.Country, camera.source].join(' · ') : mode === 'saved' ? 'Save cameras in Browse or reset your filters.' : 'Try another country or search term.'
+  $('operator').textContent = camera ? [camera.details.Country, camera.source].join(' · ') : mode === 'saved' ? 'Save cameras in Video or reset your filters.' : 'Try another country or search term.'
   $('viewer').classList.toggle('empty', !camera)
   playback()
 }
@@ -108,7 +143,7 @@ function page() {
     const button = document.createElement('button')
     const location = document.createElement('small')
     location.textContent = camera.details.Country + ' · ' + (camera.details.Place || camera.source)
-    if (videoHealth(camera.video) !== 'Unchecked') location.textContent += ' · ' + videoHealth(camera.video)
+    if (camera.video && videoHealth(camera.video) !== 'Unchecked') location.textContent += ' · ' + videoHealth(camera.video)
     button.append(camera.name, location)
     button.onclick = () => {
       choose(camera, button)
@@ -123,10 +158,11 @@ function page() {
 function filter() {
   const query = fold($('query').value.trim())
   const saved = favourites()
-  results = cameras.filter(camera => (!$("played").checked || working(camera.video)) && (mode !== 'saved' || saved.has(camera.video)) &&
+  if (mode === 'grid' || (mode === 'photos' && !photos)) return
+  results = (mode==='photos' ? photos : cameras).filter(camera => (!$("played").checked || working(camera.video)) && (mode !== 'saved' || saved.has(camera.video)) &&
     (!$('country').value || camera.details.Country === $('country').value) && camera.search.includes(query))
   $('list').replaceChildren()
-  $('status').textContent = results.length.toLocaleString() + ' camera locations'
+  $('status').textContent = results.length.toLocaleString() + (results.length === 1 ? " camera location" : " camera locations")
   offset = 0
   page()
   choose(results[0], $('list').firstElementChild)
@@ -134,24 +170,23 @@ function filter() {
 }
 
 try {
-  cameras = await liveDirectory()
-  for (const camera of cameras) camera.search = fold([camera.name, camera.source, camera.details.Place].join(' '))
-  for (const country of [...new Set(cameras.map(c => c.details.Country))].sort())
-    $('country').add(new Option(country, country))
-  for (const id of ['browse', 'saved', 'grid']) $(id).onclick = () => setMode(id)
+  cameras = index(await liveDirectory())
+  for (const id of ['browse', 'photos', 'saved', 'grid']) $(id).onclick = () => setMode(id)
   $('previous').onclick = () => { start -= 4; showWall() }
   $('next').onclick = () => { start += 4; showWall() }
   window.addEventListener('storage', e => { if (e.key === 'meridian.camera-favourites.v1') setMode(mode) })
   let timer
-  form.oninput = () => {
+  form.oninput = event => {
     clearTimeout(timer)
-    timer = setTimeout(filter, 200)
+    if (event.target !== $('query')) return filter()
+    timer = setTimeout(filter, 140)
   }
   form.onreset = () => { clearTimeout(timer); setTimeout(filter, 0) }
 
   $('more').onclick = page
   const url = new URL(location.href)
-  setMode(url.searchParams.get('view') === 'grid' ? 'grid' : 'browse')
+  const view = url.searchParams.get('view')
+  setMode(['grid','photos'].includes(view) ? view : 'browse')
 } catch {
   $('status').textContent = 'Camera directory unavailable. Reload to retry.'
 }

@@ -91,3 +91,13 @@ body .camera .video-check {position:absolute; bottom:8px; left:8px; z-index:1; c
   body #maptools {right:68px}
 }
 #results select { width:calc(100% - 16px); margin:8px; font-size:14px; padding:10px; border-radius:6px; border:1px solid var(--line) }
+#inside .camera > img { display:block; width:100%; max-height:260px; object-fit:contain }
+.camera-browser .mode-picker button { min-width:0; padding-inline:.75rem }
+@media(max-width:480px) {
+  .camera-browser .mode-picker {width:100%; gap:0}
+  .camera-browser .camera-heading .mode-picker button {min-width:0; padding-inline:4px}
+}
+.focus-modes { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:8px 0 }
+.focus-modes button {min-height:42px; font-size:13px; border-radius:6px; background:#1e2731; color:#ebf2f6}
+.focus-modes button:first-child {color:#70e1ee}
+.focus-modes button:hover {background:#293845}

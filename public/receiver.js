@@ -21,8 +21,9 @@ export function receiver(parent, code, channel) {
   audio.onerror = () => {
     if (audio.hasAttribute('src')) reset('Receiver unavailable · tap to retry')
   }
+  audio.onwaiting = () => { if (audio.hasAttribute('src')) status.textContent = 'Buffering · ' + channel.credit }
   audio.onended = () => reset('Transmission ended')
-  audio.onpause = () => reset('Stopped')
+  audio.onpause = () => { if (!audio.error) reset('Stopped · ' + channel.credit) }
   button.onclick = async () => {
     if (!audio.paused) {
       audio.pause()
@@ -30,7 +31,12 @@ export function receiver(parent, code, channel) {
       audio.load()
       return
     }
-    for (const other of parent.querySelectorAll('audio')) other.pause()
+    for (const other of parent.querySelectorAll('audio')) {
+      if (other === audio || !other.hasAttribute('src')) continue
+      other.pause()
+      other.removeAttribute('src')
+      other.load()
+    }
     status.textContent = 'Connecting to ' + code
     audio.src = channel.url
     try { await audio.play() }
