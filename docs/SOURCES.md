@@ -78,3 +78,9 @@ TV Atlas / GeoDataViewer supplies 5,352 additional camera locations with YouTube
 The incident map refreshes aggregate Ransomware.live published claims on a thirty-minute interval and identifies the period shown. The dated Maryland fallback is a separate historical series. Country counts indicate reported victim geography. The fallback does not identify live events.
 
 No airport receiver is currently configured. The KLAX airport video was removed because intelligible tower audio and receiver coverage could not be verified.
+
+## Live camera selection
+
+The atlas and camera browser use distinct direct video URLs from Caltrans and a subset of [Live Environment Streams](https://github.com/william-ricchiuti/Live-Environment-Streams) by William Ricchiuti, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The December 2026 conversion to `public/live-roads.gz` retains exact coordinates, name, video URL, country, attribution and format for active HLS or MJPEG rows from four [reviewed sources](https://github.com/william-ricchiuti/Live-Environment-Streams/blob/main/SOURCES-REVIEW.md). The operators are Statens vegvesen (NLOD), Keelung City Government via TDX (Taiwan OGDL 1.0), Iowa Department of Transportation and State of Maryland (MDOT SHA CHART). Video is delivered by each operator. The catalogue licence applies to metadata.
+
+The earlier snapshot, timelapse and publisher catalogues are excluded from both live views.

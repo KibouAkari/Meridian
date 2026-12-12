@@ -9,6 +9,19 @@ export function cameraPlayer(body, camera) {
     return () => box.remove()
   }
 
+  if (camera.format === 'mjpeg') {
+    const image = new Image()
+    image.alt = camera.name
+    image.onerror = () => { box.textContent = 'Live video unavailable.' }
+    image.src = camera.video
+    box.append(image)
+    return () => {
+      image.onerror = null
+      image.removeAttribute('src')
+      box.remove()
+    }
+  }
+
   const video = document.createElement('video')
   video.playsInline = true
   video.muted = true
@@ -22,7 +35,14 @@ export function cameraPlayer(body, camera) {
   box.append(video, status, resume)
   let disposed = false
   let hls
+  let timeout
+  function watch() {
+    clearTimeout(timeout)
+    timeout = setTimeout(fail, 25000)
+  }
+  watch()
   function fail() {
+    clearTimeout(timeout)
     if (disposed) return
     video.hidden = true
     resume.hidden = true
@@ -36,11 +56,13 @@ export function cameraPlayer(body, camera) {
     catch (error) {
       if (disposed || error.name === 'AbortError') return
       if (error.name !== 'NotAllowedError') return fail()
+      clearTimeout(timeout)
       status.hidden = true
       resume.hidden = false
     }
   }
-  resume.onclick = play
+  resume.onclick = () => { watch(); play() }
+  video.ontimeupdate = () => { if (!video.paused && !video.hidden) watch() }
   video.onplaying = () => { status.hidden = true; resume.hidden = true }
   video.onerror = fail
   async function connect() {
@@ -69,6 +91,8 @@ export function cameraPlayer(body, camera) {
   connect()
   return () => {
     disposed = true
+    clearTimeout(timeout)
+    video.ontimeupdate = null
     video.onerror = video.onloadedmetadata = video.onplaying = null
     hls?.destroy()
     video.pause()

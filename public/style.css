@@ -837,3 +837,19 @@ footer {
 .atlas-nav a[aria-current],.atlas-nav a:focus-visible,.atlas-nav a:hover { color:#e4ffff; border-bottom-color:#48d5db; }
 @media(max-width:760px){main{position:relative}aside{top:52px;bottom:0}}
 @media(max-width:560px){.atlas-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:0}.atlas-nav a{font-size:13px;padding:0 .15rem}}
+
+.tower-radio { margin:.75rem 0; padding:.75rem; border-radius:10px; background:#102d3b; }
+.tower-radio small { display:block; color:#b0d7e9; line-height:1.5; }
+.tower-radio button { min-height:44px; width:100%; }
+@media(max-width:760px){
+  body { height:100dvh; }
+  .atlas-nav { display:grid; grid-template-columns:1fr 1fr 1.4fr; }
+  .atlas-nav a { padding:0 .2rem; }
+  .brand img { width:48px; height:36px; }
+  #search input { font-size:16px; }
+  #mobileLayers,.switch button,#controls button,#close { min-height:44px; min-width:44px; }
+  aside.open { top:154px; bottom:max(24px,env(safe-area-inset-bottom)); width:min(340px,94vw); overflow:auto; overscroll-behavior:contain; }
+  #detail { left:6px; right:6px; width:auto; bottom:6px; max-height:49dvh; overscroll-behavior:contain; padding-bottom:max(16px,env(safe-area-inset-bottom)); }
+  #detail button { min-height:44px; }
+  #detail #close { position:sticky; float:right; top:0; background:#122b39; z-index:3; }
+}
