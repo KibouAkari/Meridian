@@ -34,7 +34,7 @@ export function aircraftCanvas(canvas) {
   const ctx = canvas.getContext('2d'),
     path = new Path2D(shapes.flights)
   let groups = []
-  function render(reports, project, z, selection, trail, bearing = 0) {
+  function render(reports, project, z, selection, trail, bearing = 0, historical = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       dpr = Math.min(devicePixelRatio, 2)
@@ -45,7 +45,7 @@ export function aircraftCanvas(canvas) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, w, h)
     const now = Date.now()
-    const xy = (p) => project(estimate(p, now))
+    const xy = (p) => project(historical ? p : estimate(p, now))
     const active = selection?.latest
     groups = cluster(
       reports.filter((p) => !active || p.details.ICAO !== selection.key),

@@ -848,7 +848,7 @@ footer {
   .brand img { width:48px; height:36px; }
   #search input { font-size:16px; }
   #mobileLayers,.switch button,#controls button,#close { min-height:44px; min-width:44px; }
-  aside.open { top:154px; bottom:max(24px,env(safe-area-inset-bottom)); width:min(340px,94vw); overflow:auto; overscroll-behavior:contain; }
+  aside.open { top:62px; bottom:max(6px,env(safe-area-inset-bottom)); width:min(340px,94vw); overflow:auto; overscroll-behavior:contain; }
   #detail { left:6px; right:6px; width:auto; bottom:6px; max-height:49dvh; overscroll-behavior:contain; padding-bottom:max(16px,env(safe-area-inset-bottom)); }
   #detail button { min-height:44px; }
   #detail #close { position:sticky; float:right; top:0; background:#122b39; z-index:3; }

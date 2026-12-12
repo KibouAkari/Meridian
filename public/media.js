@@ -1,3 +1,4 @@
+import { freshness, record } from './health.js'
 import { cameraFormat } from './camera-format.js'
 
 export function cameraPlayer(body, camera) {
@@ -23,13 +24,32 @@ function mount(box, camera, restart) {
   if (camera.format === 'mjpeg') {
     const image = new Image()
     image.alt = camera.name
-    image.onerror = () => { box.textContent = 'Live video unavailable.' }
+    const info = document.createElement('small')
+    info.className = 'video-check'
+    info.textContent = 'Connecting…'
+    let received = 0
+    image.onload = () => {
+      if (!received) info.textContent = 'Image received · capture time unknown'
+      else if (Date.now() - received > 1000) {
+        info.textContent = 'Frames received · capture time unknown'
+        record(camera.video,true)
+        received = Date.now()
+      }
+      received ||= Date.now()
+    }
+    image.onerror = () => {
+      record(camera.video,false)
+      const retry = document.createElement('button')
+      retry.textContent = 'Retry camera'
+      retry.onclick = restart
+      box.replaceChildren(retry)
+    }
     image.src = camera.video
-    box.append(image)
+    box.append(image,info)
     return () => {
+      image.onload = null
       image.onerror = null
       image.removeAttribute('src')
-      box.remove()
     }
   }
 
@@ -50,6 +70,18 @@ function mount(box, camera, restart) {
   let buffering
   let failed = false
   let lastTime = 0
+  let checked = 0
+  let timestamp
+  const health = document.createElement('small')
+  health.className = 'video-check'
+  box.append(health)
+  function report(ok) {
+    record(camera.video,ok)
+    checked = Date.now()
+    health.textContent = !ok ? '' : 'Playing · ' + (Number.isFinite(timestamp)
+      ? 'source ' + new Date(timestamp).toISOString().slice(11,19) + ' UTC'
+      : 'capture time unknown')
+  }
   function clearWatch() {
     clearTimeout(timeout)
     clearTimeout(buffering)
@@ -58,6 +90,7 @@ function mount(box, camera, restart) {
     clearWatch()
     if (lastTime > 0) buffering = setTimeout(() => {
       status.hidden = false
+      report(false)
       status.textContent = 'Buffering · video delayed'
       status.style.background = '#07121a'
       resume.hidden = false
@@ -71,6 +104,7 @@ function mount(box, camera, restart) {
     clearWatch()
     if (disposed || failed) return
     failed = true
+    report(false)
     video.hidden = true
     resume.hidden = false
     resume.textContent = 'Retry camera'
@@ -94,6 +128,14 @@ function mount(box, camera, restart) {
   video.ontimeupdate = () => {
     if (disposed || failed || video.paused || video.currentTime === lastTime) return
     lastTime = video.currentTime
+    const clock = hls?.playingDate?.getTime()
+    if (Number.isFinite(clock)) timestamp = clock
+    if (freshness(timestamp) === 'outdated') {
+      fail()
+      status.textContent = 'Source time outside the live window'
+      return
+    }
+    if (!health.textContent || Date.now() - checked > 10000) report(true)
     status.hidden = resume.hidden = true
     watch()
   }
@@ -108,6 +150,12 @@ function mount(box, camera, restart) {
         hls.on(Hls.Events.MANIFEST_PARSED, () => hls.startLoad(-1))
         hls.on(Hls.Events.LEVEL_LOADED, (_, data) => {
           if (!data.details.live) return fail()
+          timestamp = data.details.fragments?.at(-1)?.programDateTime
+          if (freshness(timestamp) === 'outdated') {
+            fail()
+            status.textContent = 'Source time outside the live window'
+            return
+          }
           if (video.paused && !video.hidden && resume.hidden) play()
         })
         hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) fail() })

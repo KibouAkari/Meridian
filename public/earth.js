@@ -18,8 +18,15 @@ export async function createEarth(center, zoom, redraw, move, click, warn) {
   gl.setMaxParallelImageRequests(8)
   gl.setWorkerUrl('/vendor/maplibre/maplibre-gl-csp-worker.js')
   const style = await fetch('https://tiles.openfreemap.org/styles/liberty', {
-    signal: AbortSignal.timeout(8000),
-  }).then((r) => r.json())
+    signal: AbortSignal.timeout(4500),
+  }).then(async r => {
+    const value = await r.json()
+    if (!r.ok || !value?.sources?.openmaptiles || !Array.isArray(value.layers)) throw Error()
+    return value
+  }).catch(() => ({
+    version: 8, layers: [],
+    sources: {openmaptiles:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},
+  }))
   const raster = (origin, maxzoom, attribution, other = {}) => ({
     type: 'raster',
     tiles: [origin],
@@ -146,7 +153,7 @@ export async function createEarth(center, zoom, redraw, move, click, warn) {
         pitch: on ? 50 : 0,
         bearing: on ? -18 : 0,
         zoom: on ? Math.max(earth.getZoom(), 11) : earth.getZoom(),
-        duration: 700,
+        duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700,
       })
     },
   }

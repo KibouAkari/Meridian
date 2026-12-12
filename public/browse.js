@@ -1,3 +1,4 @@
+import { videoHealth, working } from './health.js'
 import { favourites, saveButton } from './favourites.js'
 import { liveDirectory } from './camera-format.js'
 import { cameraPlayer } from './media.js'
@@ -5,6 +6,7 @@ import { cameraPlayer } from './media.js'
 const $ = id => document.getElementById(id)
 const fold = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const form = document.querySelector('form')
+form.onsubmit = event => event.preventDefault()
 let cameras = [], results = [], offset = 0
 let current, selected, dispose
 let visible = false
@@ -106,6 +108,7 @@ function page() {
     const button = document.createElement('button')
     const location = document.createElement('small')
     location.textContent = camera.details.Country + ' · ' + (camera.details.Place || camera.source)
+    if (videoHealth(camera.video) !== 'Unchecked') location.textContent += ' · ' + videoHealth(camera.video)
     button.append(camera.name, location)
     button.onclick = () => {
       choose(camera, button)
@@ -120,7 +123,7 @@ function page() {
 function filter() {
   const query = fold($('query').value.trim())
   const saved = favourites()
-  results = cameras.filter(camera => (mode !== 'saved' || saved.has(camera.video)) &&
+  results = cameras.filter(camera => (!$("played").checked || working(camera.video)) && (mode !== 'saved' || saved.has(camera.video)) &&
     (!$('country').value || camera.details.Country === $('country').value) && camera.search.includes(query))
   $('list').replaceChildren()
   $('status').textContent = results.length.toLocaleString() + ' camera locations'
@@ -138,14 +141,14 @@ try {
   for (const id of ['browse', 'saved', 'grid']) $(id).onclick = () => setMode(id)
   $('previous').onclick = () => { start -= 4; showWall() }
   $('next').onclick = () => { start += 4; showWall() }
-  window.addEventListener('storage', () => setMode(mode))
+  window.addEventListener('storage', e => { if (e.key === 'meridian.camera-favourites.v1') setMode(mode) })
   let timer
   form.oninput = () => {
     clearTimeout(timer)
     timer = setTimeout(filter, 200)
   }
   form.onreset = () => { clearTimeout(timer); setTimeout(filter, 0) }
-  form.onsubmit = event => event.preventDefault()
+
   $('more').onclick = page
   const url = new URL(location.href)
   setMode(url.searchParams.get('view') === 'grid' ? 'grid' : 'browse')

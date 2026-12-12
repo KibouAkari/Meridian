@@ -4,10 +4,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/meridian-logo.webp">
 <title>Live cameras · Meridian</title>
-<link rel="stylesheet" href="/browse.css">
+<link rel="stylesheet" href="/browse.css"><link rel="stylesheet" href="/theme.css">
 <header>
   <a href="/"><img class="brand-icon" src="/meridian-logo.webp" alt="">Meridian</a>
-  <nav aria-label="Explore"><a href="/">Atlas</a><a aria-current="page" href="/cameras.html">Cameras</a><a href="/cyber.html">Cyber reports</a></nav>
+  <nav aria-label="Explore"><a href="/">Atlas</a><a aria-current="page" href="/cameras.html">Cameras</a><a href="/cyber.html">Cyber</a></nav>
 </header>
 <main class="camera-browser">
   <div class="camera-heading">
@@ -29,6 +29,7 @@
   <form role="search">
     <label>Country<select id="country"><option value="">All countries</option></select></label>
     <label>City, road or operator<input type="search" id="query" placeholder="Search locations"></label>
+    <label class="played"><input type="checkbox" id="played"> Played here in last 15 min</label>
     <button type="reset">Reset</button>
   </form>
   <div class="monitor">

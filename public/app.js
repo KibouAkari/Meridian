@@ -1,9 +1,11 @@
+import { capture, eventHistory, alertMatches, savedViews, writeViews, chaseCamera } from './workspace.js'
 import { nearby } from './nearby.js'
 import { saveButton } from './favourites.js'
 import {liveDirectory} from './camera-format.js'
 import {reconcile} from './flight-reports.js'
 import {routeLine} from './routes.js'
 import {plausibleEndpoints} from './routes.js'
+import {channels as approved} from './channels.js'
 import {receiver} from './receiver.js'
 import { aircraftCanvas, estimate } from './traffic.js'
 import { createEarth } from './earth.js'
@@ -98,8 +100,171 @@ function caption() {
 function note(k, t) {
   controls[k].textContent = t
 }
+
+const log = {flights:[], ships:[]}
+let replay = null
+let playTimer
+const timeline = $('timeline')
+function endPlayback() {
+  clearInterval(playTimer)
+  $('play').textContent = 'Play'
+}
+function exitReplay() {
+  if (!replay) return
+  endPlayback()
+  const previous = replay.previous
+  replay = null
+  timeline.hidden = true
+  frame = -1
+  radarFrame()
+  if (enabled.has('radar')) scheduleWeather()
+  $('caption').hidden = false
+  status(previous)
+  draw()
+  renderTraffic()
+}
+function showMoment() {
+  const i = +$('moment').value
+  const {kind,items} = replay
+  const item = items[i]
+  replay.points = item.points || []
+  $('moment-time').textContent = new Date(item.time).toISOString().slice(5,19).replace('T',' ') + ' UTC'
+  if (kind === 'radar') {
+    frame = frames.findIndex(f => f.time * 1000 === item.time)
+    if (frame < 0) return exitReplay()
+    radarFrame()
+  }
+  draw()
+  renderTraffic()
+}
+function replayLayer(kind) {
+  exitReplay()
+  closeDetail()
+  const items = kind === 'radar' ? frames.map(f => ({time:f.time*1000})) :
+    log[kind]?.slice() || eventHistory(rows[kind] || [])
+  if (!items.length) return
+  replay = {kind,items,previous:$('status').textContent}
+  if (radar) map.removeLayer(radar)
+  weatherVersion++
+  clearTimeout(timers.weather)
+  $('forecast').hidden = true
+  $('settings').close()
+  $('panel').classList.remove('open')
+  $('mobileLayers').setAttribute('aria-expanded','false')
+  timeline.hidden = false
+  $('caption').hidden = true
+  $('replay-title').textContent = 'Replay · ' + specs[kind][0] + (log[kind] ? ' · this session' : '')
+  $('moment').max = items.length - 1
+  $('moment').value = 0
+  $('play').disabled = items.length < 2
+  $('moment').oninput = () => { endPlayback(); showMoment() }
+  $('play').onclick = () => {
+    if ($('play').textContent === 'Pause') return endPlayback()
+    if (+$('moment').value === items.length-1) { $('moment').value = 0; showMoment() }
+    $('play').textContent = 'Pause'
+    playTimer = setInterval(() => {
+      $('moment').stepUp()
+      showMoment()
+      if (+$('moment').value === items.length-1) endPlayback()
+    },900)
+  }
+  showMoment()
+}
+$('live').onclick = exitReplay
+function historyMenu() {
+  const box = $('options')
+  box.replaceChildren()
+  el('h3','Replay',box)
+  el('p','Traffic uses reports received in this tab. Events accumulate by observation time. Radar uses provider frames.',box)
+  for (const k of ['flights','ships','quakes','nature','radar']) {
+    const count = log[k]?.length ?? (k === 'radar' ? frames.length : rows[k]?.length || 0)
+    const ready = enabled.has(k) && count > 0
+    const row = button(specs[k][0] + ' · ' + (ready ? count + (count === 1 ? ' frame' : ' frames') : enabled.has(k) ? 'Waiting for data' : 'Enable'),box,()=>{
+      if (ready) return replayLayer(k)
+      toggle(k,true)
+      $('settings').close()
+    })
+    row.disabled = !ready && enabled.has(k)
+  }
+  $('settings').showModal()
+}
+$('history').onclick = historyMenu
+function alerts() {
+  const matches = alertMatches(savedViews(),rows.quakes || [])
+  $('dashboard').textContent = matches.length ? 'Saved (' + matches.length + ')' : 'Saved'
+  return matches
+}
+function dashboard() {
+  const box = $('options')
+  box.replaceChildren()
+  const views = savedViews()
+  el('h3','Saved views',box)
+  el('p',pos(lat,lon) + ' · ' + enabled.size + ' layers',box)
+  const name = el('input',null,box)
+  name.placeholder = 'Name this view'
+  name.maxLength = 48
+  name.setAttribute('aria-label','View name')
+  const select = el('select',null,box)
+  select.setAttribute('aria-label','Earthquake alerts')
+  for (const n of [0,25,100,250]) select.add(new Option(n ? 'Quakes within '+n+' km' : 'No alerts',n))
+  const message = el('small','Alerts update while the atlas is open. Saved in this browser.',box)
+  message.setAttribute('role','status')
+  function save(next) {
+    if (!writeViews(next)) {message.textContent='Storage unavailable'; return}
+    alerts()
+    dashboard()
+    if (next.some(v=>v.radius) && !enabled.has('quakes')) loadAlerts()
+  }
+  button('Save location and layers',box,()=>{
+    if (!name.value.trim()) return name.focus()
+    if (views.length >= 20) { message.textContent='Remove a view to save another.'; return }
+    save([...views,{name:name.value.trim(),lat,lon,mode,layers:[...enabled],base:$('base').value,
+      zoom:mode==='map'?map.getZoom():mode==='earth'?earth.map.getZoom():globeView.zoom,
+      tilt:$('tilt').getAttribute('aria-pressed')==='true', radius:+select.value}])
+  })
+  for (const [i,v] of views.entries()) {
+    const row = el('div',null,box)
+    row.className='saved-row'
+    button(v.name,row,()=>{
+      $('settings').close()
+      exitReplay()
+      closeDetail()
+      $('panel').classList.remove('open')
+      $('mobileLayers').setAttribute('aria-expanded','false')
+      lat=v.lat; lon=v.lon; view=v.name
+      $('base').value=v.base
+      for (const k of Object.keys(specs)) if (enabled.has(k)!==v.layers.includes(k)) toggle(k,v.layers.includes(k))
+      if (v.mode==='earth') openEarth(v.zoom,v.tilt)
+      else {
+        setMode(v.mode,v.zoom)
+        if (v.mode==='globe') { globeView.zoom=v.zoom; globeView.center(lat,lon) }
+      }
+      if (enabled.has('flights')) load('flights')
+    })
+    button('Remove',row,()=>save(views.filter((_,j)=>i!==j)))
+    el('small',v.layers.length+' layers'+(v.radius?' · quake alerts '+v.radius+' km':''),box)
+  }
+  for (const {place,p} of alerts().slice(0,12)) {
+    button(place.name+' · '+p.name,box,()=>{
+      $('settings').close()
+      selectResult({...p,kind:'quakes'})
+    })
+  }
+  if (!$('settings').open) $('settings').showModal()
+}
+async function loadAlerts() {
+  if (document.hidden || enabled.has('quakes') || !savedViews().some(v=>v.radius)) return
+  try {
+    const data = await api('quakes')
+    if (!enabled.has('quakes')) { rows.quakes=data; alerts() }
+  } catch { $('dashboard').textContent='Saved · offline' }
+}
+setInterval(loadAlerts,60000)
+$('dashboard').onclick=dashboard
+
 const prepared = new WeakMap()
 function all() {
+  if (replay) return replay.kind==='flights' ? [] : replay.points.map(p=>({...p,kind:replay.kind,color:specs[replay.kind][1]}))
   const points = []
   for (const k of enabled) {
     if (k === 'flights' || !rows[k]) continue
@@ -155,6 +320,7 @@ function draw() {
   })
 }
 function choose(members, globalList = false) {
+  if (replay && !globalList) return status(members.slice(0,3).map(p=>p.name).join(' · ')+' · replay')
   if (members.length === 1) return inspect(members[0])
   closeDetail()
   const body = $('inside')
@@ -283,7 +449,7 @@ function reproject() {
     }
   })
 }
-async function openEarth(zoom, tilted = false) {
+async function openEarth(zoom, tilted = false, destination) {
   const request = ++earthVersion
   status('Loading satellite tiles…')
   try {
@@ -327,21 +493,24 @@ async function openEarth(zoom, tilted = false) {
     $('mapMode').setAttribute('aria-pressed', false)
     $('globeMode').setAttribute('aria-pressed', true)
     $('tilt').setAttribute('aria-pressed', tilted)
-    const target = [lon, lat]
+    const target = destination || [lon, lat]
     earth.map.resize()
     earth.map.jumpTo({ center: target, zoom, pitch: 0, bearing: 0 })
     const adjust = () => {
-      if (mode === 'earth' && request === earthVersion)
+      if (mode === 'earth' && request === earthVersion) {
         earth.tilt($('tilt').getAttribute('aria-pressed') === 'true')
+        steer()
+      }
     }
     if (earth.map.getLayer('structures')) adjust()
-    else earth.map.once('load', adjust)
+    else earth.map.once('style.load', adjust)
     $('credit').textContent = 'Sentinel 2024 · EOX · OpenFreeMap · swisstopo'
     status('Scroll to zoom · 3D tilts the terrain')
     moved()
   } catch {
     earthPending = null
     if (request !== earthVersion) return
+    if (destination) { status('Chase requires WebGL'); return }
     $('base').value = 'street'
     setMode('map', Math.round(zoom + 1))
     status('3D unavailable · street view enabled')
@@ -351,6 +520,7 @@ function setMode(
   next,
   z = mode === 'earth' ? Math.round(earth.map.getZoom() + 1) : map.getZoom(),
 ) {
+  stopChase()
   earthVersion++
   $('earth').hidden = true
   $('tilt').setAttribute('aria-pressed', false)
@@ -401,7 +571,7 @@ function moved() {
     // Aircraft poll the latest viewport on their own provider-paced clock.
     'ships',
   ])
-    if (enabled.has(k)) {
+    if (enabled.has(k) && !selectedFlight?.chase) {
       clearTimeout(timers[k])
       timers[k] = setTimeout(() => load(k), 450)
     }
@@ -435,6 +605,7 @@ $('globeMode').onclick = () =>
       ? openEarth(earth.map.getZoom())
       : setMode('globe')
 $('tilt').onclick = () => {
+  stopChase()
   const on = $('tilt').getAttribute('aria-pressed') !== 'true'
   if (mode === 'earth') {
     earth.tilt(on)
@@ -615,16 +786,31 @@ function renderTraffic() {
   const project = mode === 'earth' ? earth.project : mode === 'globe' ? globeView.project : flat
   const z = mode === 'earth' ? earth.map.getZoom() + 1 : mode === 'map' ? map.getZoom() : 1
   traffic.render(
-    enabled.has('flights') ? rows.flights || [] : [],
+    replay ? (replay.kind==='flights' ? replay.points : []) : enabled.has('flights') ? rows.flights || [] : [],
     project,
     z,
     selectedFlight,
     historyByPlane.get(selectedFlight?.key),
     mode === 'earth' ? earth.map.getBearing() : 0,
+    !!replay,
   )
 }
+function stopChase() {
+  if (!selectedFlight?.chase) return
+  if (mode !== 'earth') earthVersion++
+  selectedFlight.chase = false
+  selectedFlight.chaseButton.textContent = 'Chase in 3D'
+  selectedFlight.chaseButton.setAttribute('aria-pressed','false')
+  earth?.map.stop()
+}
+function steer() {
+  if (!selectedFlight?.chase || mode !== 'earth') return
+  const p = estimate(selectedFlight.latest)
+  earth.map.easeTo(chaseCamera(p,earth.map.getBearing(),innerWidth < 760,
+    matchMedia('(prefers-reduced-motion: reduce)').matches))
+}
 function centrePlane(p) {
-  if (mode === 'earth') earth.map.easeTo({ center: [p.lon, p.lat], duration: 450 })
+  if (mode === 'earth') earth.map.easeTo({ center: [p.lon, p.lat], duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450 })
   else if (mode === 'map') map.panTo([p.lat, p.lon], { animate: false })
   else {
     lat = p.lat
@@ -664,6 +850,7 @@ function updatePlane() {
   const p = selectedFlight?.latest
   if (p) {
     const age = Math.floor((Date.now() - Date.parse(p.details.Reported)) / 1000)
+    steer()
     selectedFlight.age.textContent =
       (Number.isFinite(age) ? 'Report ' + Math.max(0, age) + 's ago' : 'Time unavailable') +
       (estimate(p) !== p ? ' · estimated motion' : age > 60 ? ' · stale' : ' · reported position')
@@ -692,6 +879,7 @@ function showRoute(p, r, body) {
   selectedFlight.codes = [r.from, r.to]
   el('p', 'Amber connects the airports matched to this callsign. Cyan follows received positions. Filed waypoints are unavailable.', body)
   button('Fit route', body, () => {
+    stopChase()
     if (selectedFlight.follow) selectedFlight.followButton.click()
     const plane = selectedFlight.latest
     const coords = routeLine(ends)
@@ -726,6 +914,7 @@ function showRoute(p, r, body) {
 }
 let track
 function closeDetail() {
+  stopChase()
   $('detail').classList.remove('compact')
   if (selectedFlight) {
     selectedFlight = null
@@ -764,7 +953,7 @@ function fields(parent, data) {
 }
 function airportAudio(body, code) {
   if (!/^[A-Z]{4}$/.test(code)) return
-  receiver(body,code,licensedAudio[code])
+  for (const channel of approved(licensedAudio,code)) receiver(body,code,channel)
 }
 async function flightCard(p, body, preview, id) {
   const channels = el('section', null, body)
@@ -773,12 +962,12 @@ async function flightCard(p, body, preview, id) {
   const near = nearestAirport(p, rows.atc || [])
   const codes = new Set()
   function addChannel(code) {
-    if (!code || codes.has(code) || !licensedAudio[code]?.url?.startsWith('https://')) return
+    if (!code || codes.has(code) || !approved(licensedAudio,code).length) return
     codes.add(code)
     airportAudio(channels, code)
   }
   addChannel(near?.details.ICAO)
-  const availability = el('small', 'Tower radio · no nearby receiver', channels)
+  const availability = el('small', 'No approved local tower feed', channels)
   availability.hidden = codes.size > 0
   if (!/^[a-f0-9]{6}$/i.test(p.details.ICAO)) return
   card.textContent = 'Looking up flight…'
@@ -858,6 +1047,10 @@ function nearbyPanel(body, origin) {
 }
 
 function inspect(p) {
+  if (replay) {
+    status(p.name + ' · replay ' + $('moment-time').textContent)
+    return
+  }
   closeDetail()
   const id = detailId,
     body = $('inside')
@@ -881,11 +1074,31 @@ function inspect(p) {
       $('detail').scrollTop = 0
     })
     const follow = button('Follow', strip, () => {
+      stopChase()
       selectedFlight.follow = !selectedFlight.follow
       follow.textContent = selectedFlight.follow ? 'Stop following' : 'Follow'
       if (selectedFlight.follow) centrePlane(selectedFlight.latest)
     })
     selectedFlight.followButton = follow
+    const flight = selectedFlight
+    flight.chaseButton = button('Chase in 3D',strip,async()=>{
+      if (flight.chase) return stopChase()
+      if (flight.follow) follow.click()
+      const target = estimate(flight.latest)
+      flight.chase = true
+      flight.chaseButton.textContent = 'Stop chase'
+      flight.chaseButton.setAttribute('aria-pressed','true')
+      if (mode !== 'earth') {
+        await openEarth(11,true,[target.lon,target.lat])
+      }
+      if (flight !== selectedFlight || !flight.chase) return
+      if (mode !== 'earth') return stopChase()
+      $('tilt').setAttribute('aria-pressed',true)
+      earth.tilt(true)
+      $('detail').classList.add('compact')
+      compact.textContent='Full details'
+      steer()
+    })
 
     updatePlane()
   }
@@ -949,7 +1162,8 @@ function inspect(p) {
     Position: located(p) ? pos(+p.lat, +p.lon) : 'No coordinates supplied',
     ...p.details,
   })
-  const licensed = licensedAudio[p.iss ? 'ISS' : p.details?.ICAO]
+  if (p.kind === 'airports') airportAudio(body,p.details.ICAO)
+  const licensed = p.iss ? licensedAudio.ISS : null
   const audioURL = p.audio || (licensed && /^https:\/\//.test(licensed.url) ? licensed.url : null)
   if (licensed && audioURL) el('p', licensed.credit, body)
   if (audioURL) {
@@ -1053,6 +1267,7 @@ function inspect(p) {
 }
 let weatherVersion = 0
 function scheduleWeather() {
+  if (replay) return
   const id = ++weatherVersion
   clearTimeout(timers.weather)
   const output = $('forecast')
@@ -1092,6 +1307,7 @@ function radarFrame() {
   note('radar', new Date(f.time * 1000).toISOString().slice(11, 16) + ' UTC · radar frame')
 }
 function toggle(k, on) {
+  exitReplay()
   if (on) {
     enabled.add(k)
     if (k === 'radar') {
@@ -1136,7 +1352,7 @@ async function load(k) {
     return
   }
   if (k === 'atc') {
-    note(k, rows.atc.length ? rows.atc.length + ' channels' : 'No authorized feeds configured')
+    note(k, rows.atc.length ? rows.atc.length + ' airports' : 'No authorized feeds configured')
     pending[k] = false
     draw()
     return
@@ -1147,8 +1363,8 @@ async function load(k) {
     const source = k
     const params = {
       flights: {
-        lat: Math.round(selectedFlight?.follow ? selectedFlight.latest.lat : lat),
-        lon: Math.round(selectedFlight?.follow ? selectedFlight.latest.lon : lon),
+        lat: Math.round((selectedFlight?.follow || selectedFlight?.chase) ? selectedFlight.latest.lat : lat),
+        lon: Math.round((selectedFlight?.follow || selectedFlight?.chase) ? selectedFlight.latest.lon : lon),
         wide:
           mode === 'globe' || (mode === 'earth' ? earth.map.getZoom() : map.getZoom()) < 7
             ? 1
@@ -1213,6 +1429,7 @@ async function load(k) {
     if (!here()) return
     if (k === 'quakes' || k === 'nature') {
       rows[k] = data
+      if (k==='quakes') alerts()
       const period = k === 'quakes' ? ' in 24h' : ' open events'
       note(k, data.length + period + ' · ' + new Date().toISOString().slice(11, 16) + ' UTC')
       draw()
@@ -1251,6 +1468,7 @@ async function load(k) {
       worker.postMessage(data)
       orbitFetched = Date.now()
     } else if (k === 'radar') {
+      if (replay) return
       frames = data
       frame = -1
       radarFrame()
@@ -1260,6 +1478,7 @@ async function load(k) {
         data=reconcile(rows.flights || [],data,params.flights,params.flights.wide)
         collectPositions(data)
       }
+      if (log[k]) capture(log[k],data)
       rows[k] = [...(directory[k] || []), ...data]
       note(
         k,
@@ -1324,6 +1543,7 @@ async function load(k) {
   }
 }
 function options(k) {
+  exitReplay()
   const box = $('options')
   box.replaceChildren()
   el('small', 'LAYER OPTIONS', box)
@@ -1550,11 +1770,15 @@ function fold(s) {
     .trim()
 }
 const searchIndex = new WeakMap()
-function local(term) {
+function local(term,scope) {
   const q = fold(term)
   const hits = []
-  for (const k of enabled) {
-    for (const p of rows[k] || []) {
+  for (const [k,[label]] of Object.entries(specs)) {
+    if (scope && k!==scope) continue
+    if (!scope && fold(label+' '+k).includes(q)) hits.push({name:label,layer:k,detail:enabled.has(k)?'Layer settings':'Show layer',exact:true})
+    const data = k === 'airports' ? airportList : rows[k] || []
+    let count = 0
+    for (const p of data) {
       let index = searchIndex.get(p)
       if (!index) {
         const keys = [
@@ -1567,26 +1791,31 @@ function local(term) {
           p.details?.Camera,
           p.details?.Place,
           p.details?.Category,
+          p.details?.Country,
+          p.details?.Callsign,
+          p.details?.IMO,
+          p.details?.Destination,
+          p.source,
         ]
           .filter(Boolean)
           .map(fold)
         index = { keys, content: keys.join(' ') }
         searchIndex.set(p, index)
       }
-      if (index.content.includes(q) && (hits.length < 24 || index.keys.includes(q)))
-        hits.push({ ...p, kind: k, detail: p.source, exact: index.keys.includes(q) })
+      if (index.content.includes(q) && (count < (scope ? 30 : 3) || index.keys.includes(q))) {
+        hits.push({ ...p, kind:k, detail:label+' · '+p.source, exact:index.keys.includes(q) })
+        count++
+      }
     }
   }
+  if (scope) return hits.sort((a,b)=>Number(b.exact)-Number(a.exact)).slice(0,30)
   for (const [name, lat, lon, z] of places)
     if (fold(name).includes(q))
       hits.push({ name, lat, lon, z, detail: 'Field location', exact: fold(name) === q })
   for (const { properties: p } of countries)
     if (fold(p.name).includes(q))
       hits.push({ ...p, z: 5, detail: 'Country or territory', exact: fold(p.name) === q })
-  if (q.length >= 3) {
-    const a = airportList.find((p) => [p.details.ICAO, p.details.IATA].some((v) => fold(v) === q))
-    if (a && !enabled.has('airports')) hits.push({ ...a, kind: 'airports', detail: a.source, exact: true })
-  }
+  for (const v of savedViews()) if (fold(v.name).includes(q)) hits.push({name:v.name,lat:v.lat,lon:v.lon,z:Math.max(4,v.zoom),detail:'Saved location',exact:true})
   return hits.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, 8)
 }
 const box = $('results'),
@@ -1607,8 +1836,14 @@ function dismiss() {
   active = -1
 }
 function selectResult(p) {
+  exitReplay()
   dismiss()
   closeDetail()
+  if (p.layer) {
+    if (!enabled.has(p.layer)) toggle(p.layer,true)
+    return options(p.layer)
+  }
+  if (p.kind && !enabled.has(p.kind) && p.kind !== 'radio') toggle(p.kind,true)
   input.value = p.name
   const z = p.z || { country: 5, state: 7, city: 12, street: 16, house: 18 }[p.type] || 12
   if (p.kind === 'radio' && !located(p)) return inspect(p)
@@ -1634,12 +1869,16 @@ function selectResult(p) {
       .on('click', () => inspect({ ...p, source: p.detail }))
   }
 }
-async function search(submit) {
+async function search(submit,scope) {
   const term = input.value.trim()
   dismiss()
   if (term.length < 2) return
   const id = searchId
-  const matches = local(term)
+  const matches = local(term,scope)
+  if (/^[-+]?\d{1,2}(?:\.\d+)?\s*,\s*[-+]?\d{1,3}(?:\.\d+)?$/.test(term)) {
+    const [lat,lon]=term.split(',').map(Number)
+    if (located({lat,lon})) matches.unshift({name:term,lat,lon,detail:'Coordinates',exact:true})
+  }
   let cities = [],
     online = []
   function display(waiting) {
@@ -1648,9 +1887,9 @@ async function search(submit) {
     const list = [
       ...matches.filter((p) => p.exact),
       ...cities.filter((p) => fold(p.name) === fold(term)),
+      ...matches,
       ...online,
       ...cities,
-      ...matches,
     ].filter((p) => {
       if (!p.name) return false
       const key = [p.kind, fold(p.name), Number(p.lat).toFixed(2), Number(p.lon).toFixed(2)].join(
@@ -1669,15 +1908,47 @@ async function search(submit) {
       el('small', p.detail, b)
       b.onclick = () => selectResult(p)
     }
+    if (!scope && !waiting) {
+      const menu = el('select',null,box)
+      menu.setAttribute('aria-label','Search one layer')
+      menu.add(new Option('Search one layer…',''))
+      for (const [k,[name]] of Object.entries(specs)) menu.add(new Option(name,k))
+      menu.onchange = () => {
+        const k = menu.value
+        if (!k) return
+        if (k === 'radar') return selectResult({layer:k})
+        if (k === 'radio') radioTerm = term
+        if (!enabled.has(k)) toggle(k,true)
+        else if (k === 'radio') load(k)
+        const request = ++searchId
+        box.replaceChildren()
+        el('small','Searching '+specs[k][0]+'…',box)
+        const until = Date.now()+22000
+        function checkLayer() {
+          if (searchId!==request) return
+          if (Date.now()<until && (pending[k] || (k==='satellites' && !rows[k] && worker)))
+            return setTimeout(checkLayer,200)
+          search(false,k)
+        }
+        checkLayer()
+      }
+    }
     if (waiting) el('small', 'Searching…', box)
-    else if (!list.length) el('small', 'No matches. Submit for online street search.', box)
+    else if (!list.length) el('small', scope ? 'No matches in '+specs[scope][0]+'. '+controls[scope].textContent : 'No matches. Press Enter to search online.',box)
   }
+  if (scope) return display(false)
   display(true)
   cities = await api('cities', { q: term }).catch(() => [])
   if (id !== searchId) return
   display(submit)
   if (submit) {
+    const stations = api('radio',{q:term,scope:'all'}).then(data => {
+      if (id!==searchId) return
+      matches.push(...data.stations.slice(0,4).map(p=>({...p,kind:'radio',detail:'Radio · '+p.details.Country})))
+      display(true)
+    }).catch(()=>{})
     online = await api('search', { q: term }).catch(() => [])
+    await stations
     display(false)
   }
 }
@@ -1724,11 +1995,12 @@ for (const [k, ms] of Object.entries({
   nature: 900000,
   ships: 90000,
   radar: 300000,
-  cameras: 1800000,
+  cameras: 86400000,
   radio: 3600000,
   satellites: 7200000,
 }))
   setInterval(() => {
+    if (k==='cameras') cameraIndex=null
     if (!pending[k]) load(k)
   }, ms)
 document.addEventListener('visibilitychange', () => {
@@ -1753,7 +2025,7 @@ catalogue('airports')
   .then((data) => {
     airportList = data.map(airport)
     rows.atc = airportList.filter((a) =>
-      licensedAudio[a.details.ICAO]?.url?.startsWith('https://'),
+      approved(licensedAudio,a.details.ICAO).length,
     )
     if (enabled.has('atc')) load('atc')
     if (enabled.has('airports')) load('airports')

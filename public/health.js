@@ -1,6 +1,6 @@
 const key='meridian-media-checks-v1'
 let records
-try { records=JSON.parse(localStorage.getItem(key)) || {} } catch { records={} }
+try { const data=JSON.parse(localStorage.getItem(key)); records=data && typeof data === 'object' && !Array.isArray(data) ? data : {} } catch { records={} }
 export function check(id){return records[id]}
 export function record(id,ok){
   const now=Date.now()
@@ -15,4 +15,17 @@ export function mergeFrameChecks(results) {
     if (Number.isFinite(at) && at > (records[url]?.at || 0))
       records[url] = {at, ok, central: true, last: ok ? at : records[url]?.last}
   }
+}
+
+// A playlist can advance while the recording is hours old. Treat undated video separately.
+export function freshness(time, now = Date.now()) {
+  if (!Number.isFinite(time)) return 'unknown'
+  return time > now + 60000 || time < now - 180000 ? 'outdated' : 'recent'
+}
+export function videoHealth(url) {
+  const item = check(url)
+  if (!item) return 'Unchecked'
+  const age = Math.max(0, Math.floor((Date.now() - item.at) / 60000))
+  const state = item.ok ? 'Played' : 'Interrupted'
+  return state + (age ? ' ' + age + ' min ago' : ' just now')
 }

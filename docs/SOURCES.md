@@ -91,3 +91,9 @@ The earlier snapshot, timelapse and publisher catalogues are excluded from both 
 [USGS](https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson) supplies the past day of magnitude 2.5+ earthquakes, refreshed each minute. [NASA EONET](https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=30&limit=500) supplies up to 500 open events from a 30 day query every 15 minutes. Meridian shows the latest reported point per event. Polygon-only events are omitted. Distance is measured along the globe to that point, which can differ from the edge of an affected area.
 
 [God’s Eye View](https://github.com/bilawalsidhu/gods-eye-view) informed the review of camera operators and event layers. Meridian loads the operator feeds independently. The 260 Delaware entries are distinct video URLs, with no guarantee of uninterrupted service.
+
+## Additional road networks
+
+The roads endpoint checks the [Live Environment Streams export](https://github.com/william-ricchiuti/Live-Environment-Streams) by William Ricchiuti (CC BY 4.0) on demand with a daily cache. The subset includes Minnesota DOT and Dinas Perhubungan in Tasikmalaya and Yogyakarta. The upstream review classifies these public agency listings as provisional. Each operator serves its own footage. The packaged fallback contains 973 Minnesota and 101 Indonesian entries. The importer limits protocols, hosts, formats, status and coordinates and deduplicates URLs.
+
+Opening a player checks playback in that browser. The HLS player rejects ended playlists and timestamps over three minutes old or over a minute into the future where available. Missing capture times remain unknown. The recent playback filter uses successful local checks from the last fifteen minutes. It does not establish that every camera is online or that an operator broadcasts without delay.

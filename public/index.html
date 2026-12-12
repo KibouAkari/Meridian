@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/vendor/leaflet.css" />
     <link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/theme.css">
   </head>
   <body>
     <header>
@@ -19,7 +20,7 @@
       <form id="search">
         <input
           id="query"
-          aria-label="Search places or loaded signals"
+          aria-label="Search places and layers"
           placeholder="Search cities, flights, stations…"
           maxlength="100"
           autocomplete="off"
@@ -29,7 +30,8 @@
       <time id="clock"></time>
     </header>
     <nav class="atlas-nav" aria-label="Explore Meridian">
-      <a href="/" aria-current="page">Atlas</a><a href="/cameras.html">Cameras</a><a href="/cyber.html">Cyber reports</a>
+      <a href="/" aria-current="page">Atlas</a><a href="/cameras.html">Cameras</a><a href="/cyber.html">Cyber</a>
+      <button id="history">Replay</button><button id="dashboard">Saved</button>
     </nav>
     <main>
       <aside id="panel">
@@ -80,6 +82,10 @@
           ><button id="minus" aria-label="Zoom out">−</button
           ><button id="home" aria-label="Reset view">⌂</button>
         </div>
+        <section id="timeline" hidden aria-label="Historical playback">
+          <strong id="replay-title"></strong><time id="moment-time"></time>
+          <button id="play">Play</button><input type="range" min="0" id="moment" aria-label="Observation time"><button id="live">Exit replay</button>
+        </section>
         <div id="detail" hidden>
           <button id="close" aria-label="Close details">×</button>
           <div id="inside"></div>

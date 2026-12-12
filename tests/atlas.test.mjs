@@ -458,3 +458,47 @@ test('Nearby selects the closest located records across the date line', async ()
   assert.deepEqual(nearby(here,records,25).map(r=>r.point.name),['West','East'])
   assert.equal(nearby(here, records, 10).length,0)
 })
+
+import { eventHistory, capture, chaseCamera, alertMatches } from '../public/workspace.js'
+import { freshness } from '../public/health.js'
+import { channels } from '../public/channels.js'
+import { roads } from '../lib/roads.mjs'
+
+test('Replay builds a cumulative timeline without including undated or future reports',()=>{
+  const reports = ['2026-05-09','bad','2026-05-07'].map(Observed=>({details:{Observed}}))
+  const frames = eventHistory(reports)
+  assert.deepEqual(frames.map(i=>i.points),[[reports[2]],[reports[2],reports[0]]])
+})
+test('Traffic session skips retained reports and bounds the log',()=>{
+  const log = []
+  for(let i=0;i<65;i++) capture(log,[{i},{lastKnown:true}],5000*i)
+  assert.equal(log.length,60)
+  assert.deepEqual(log.at(-1).points,[{i:64}])
+})
+test('Chase takes the shortest turn through true north and supports reduced motion',()=>{
+  const view = chaseCamera({lat:2,lon:4,details:{Track:'1°'}},359,true,true)
+  assert.equal(view.bearing,361)
+  assert.equal(view.duration,0)
+  assert.deepEqual(view.center,[4,2])
+})
+test('Alerts count only opted in saved locations, including across the date line',()=>{
+  const a = {lat:0,lon:179.99,radius:25}
+  const p = {lat:0,lon:-179.99}
+  assert.deepEqual(alertMatches([a,{...a,radius:0}],[p,{lat:3,lon:0}]),[{place:a,p}])
+})
+test('Camera time checks distinguish undated, stale, clock skew and recent',()=>{
+  assert.equal(freshness(null,0),'unknown')
+  assert.equal(freshness(500,200000),'outdated')
+  assert.equal(freshness(500,505),'recent')
+  assert.equal(freshness(90000,0),'outdated')
+})
+test('Airport receivers require credit and HTTPS and permit multiple channels',()=>{
+  const c = {url:'https://example.org/live',credit:'Operator'}
+  assert.deepEqual(channels({LSZH:[c,{...c,channel:'Tower'}, {url:c.url}, {...c,url:'http://example.org/'}]},'LSZH'),[c,{...c,channel:'Tower'}])
+})
+test('Road import constrains source, protocol, active video and coordinates',()=>{
+  const p = {url:'https://video.dot.state.mn.us/public/a.m3u8',name:'A',status:'active',source_family:'mndot',country_code:'US',url_type:'hls'}
+  const features = [p,p,{...p,status:'inactive'},{...p,url:'https://example.org/b.m3u8'},{...p,url:p.url+'?token=x'}].map(properties=>({properties,geometry:{type:'Point',coordinates:[5,4]}}))
+  assert.equal(roads({features}).length,1)
+  assert.equal(roads({features:[{properties:p,geometry:{type:'Point',coordinates:[0,91]}}]}).length,0)
+})
