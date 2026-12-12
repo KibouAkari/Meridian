@@ -1,0 +1,434 @@
+[
+ [
+  45.52138889,
+  141.9363889,
+  "Cape Soya Lighthouse, Wakkanai",
+  "soyamisaki_lt"
+ ],
+ [
+  42.96944444,
+  144.3733333,
+  "Kushiro Cape Lighthouse, Kushiro",
+  "kushirosaki_lt"
+ ],
+ [
+  43.38527778,
+  145.8169444,
+  "Cape Nosappu Lighthouse, Nemuro",
+  "nosappumisaki_lt"
+ ],
+ [
+  41.25833333,
+  140.3425,
+  "Cape Tappizaki Lighthouse, Sotogahama",
+  "tappisaki_lt"
+ ],
+ [
+  41.43027778,
+  141.4622222,
+  "Cape Shiriyasaki Lighthouse, Higashidori",
+  "shiriyasaki_lt"
+ ],
+ [
+  40.52833333,
+  141.5213889,
+  "Hachinohe Signal Station, Hachinohe",
+  "hachinohe_ss"
+ ],
+ [
+  39.75222222,
+  140.0636111,
+  "Akita Maritime Safety Office, Akita",
+  "akita_cgo"
+ ],
+ [
+  39.03138889,
+  141.7141667,
+  "Ofunato Harbor Directional Light, Ofunato",
+  "ofunatoko_dl"
+ ],
+ [
+  36.995,
+  140.9819444,
+  "Shioyazaki Lighthouse, Iwaki",
+  "shioyasaki_lt"
+ ],
+ [
+  38.94583333,
+  139.8161111,
+  "Sakata Lighthouse, Sakata",
+  "sakata_lt"
+ ],
+ [
+  45.28388889,
+  141.0197222,
+  "Motoji Lighthouse, Rebun Island",
+  "motochi_lt"
+ ],
+ [
+  36.38083333,
+  140.6258333,
+  "Isosaki Lighthouse, Hitachinaka",
+  "isozaki_lt"
+ ],
+ [
+  34.885,
+  139.8883333,
+  "Nojima Lighthouse, Minamisanriku",
+  "nojimasaki_lt"
+ ],
+ [
+  35.43888889,
+  139.6897222,
+  "Motomachi Pier Central Road, Yokohama",
+  "honmoku_vtss"
+ ],
+ [
+  35.14138889,
+  139.6769444,
+  "Kensaki Lighthouse, Miura",
+  "tsurugisaki_lt"
+ ],
+ [
+  35.70777778,
+  140.8686111,
+  "Inubosaki Lighthouse, Choshi",
+  "inubosaki_lt"
+ ],
+ [
+  34.59583333,
+  138.2258333,
+  "Omaezaki Lighthouse, Shizuoka",
+  "omaesaki_lt"
+ ],
+ [
+  34.60277778,
+  138.8452778,
+  "Shiraho Cape Lighthouse, Minami-Izu",
+  "irosaki_lt"
+ ],
+ [
+  33.07916667,
+  139.8552778,
+  "Hachijo Island Lighthouse, Tokyo",
+  "hachijosima_lt"
+ ],
+ [
+  35.25777778,
+  139.7433333,
+  "Kannon Cape Radar Station, Yokosuka",
+  "kannonsaki_radar"
+ ],
+ [
+  34.76555556,
+  137.17,
+  "Hashidahana Lighthouse, Gamagori",
+  "hashidahana_lt"
+ ],
+ [
+  42.30222222,
+  141.0011111,
+  "Chikiu Cape Lighthouse, Muroran",
+  "chikiumisaki_lt"
+ ],
+ [
+  34.94555556,
+  136.6630556,
+  "Yokkaichi Breakwater Signal Station",
+  "yokkaichiko_bkw_lt"
+ ],
+ [
+  34.27611111,
+  136.8994444,
+  "Daio Cape Lighthouse, Shima",
+  "daiosaki_lt"
+ ],
+ [
+  34.48944444,
+  136.8444444,
+  "Toba Maritime Safety Headquarters",
+  "toba_cgo"
+ ],
+ [
+  34.58055556,
+  137.0166667,
+  "Ise Bay Traffic Center, Tahara North",
+  "isewan_martis_no2"
+ ],
+ [
+  34.58055556,
+  137.0166667,
+  "Ise Bay Traffic Center, Tahara South",
+  "isewan_martis_no1"
+ ],
+ [
+  35.035,
+  136.8461111,
+  "Nagoya Port Traffic Center East",
+  "nagoyako_martis_no2"
+ ],
+ [
+  35.035,
+  136.8461111,
+  "Nagoya Port Traffic Center West",
+  "nagoyako_martis_no1"
+ ],
+ [
+  35.035,
+  136.8461111,
+  "Nagoya Port Garden Pier",
+  "nagoyako_martis_no3"
+ ],
+ [
+  34.64361111,
+  135.3791667,
+  "Osaka Lighthouse, Yumeshima",
+  "osaka_lt"
+ ],
+ [
+  41.92583333,
+  143.2438889,
+  "Erimo Cape Lighthouse, Hokkaido",
+  "erimomisaki_lt"
+ ],
+ [
+  34.65111111,
+  135.2447222,
+  "Kobe Port Signal Station",
+  "kobe_no2_ss"
+ ],
+ [
+  33.4375,
+  135.7544444,
+  "Shionomisaki Lighthouse",
+  "shionomisaki_lt"
+ ],
+ [
+  34.23916667,
+  134.6433333,
+  "Magosaki Lighthouse, Naruto",
+  "magosaki_lt"
+ ],
+ [
+  33.49611111,
+  133.5730556,
+  "Kochi Lighthouse",
+  "kochi_lt"
+ ],
+ [
+  34.59833333,
+  134.9922222,
+  "Esaki Radar Facility, Awaji Island",
+  "esaki_radar"
+ ],
+ [
+  34.19611111,
+  132.5394444,
+  "Ondo Strait Northern Entrance, Kure",
+  "ondonoseto_n_entrance"
+ ],
+ [
+  34.19583333,
+  132.5363889,
+  "Ondo Strait Southern Entrance 1, Kure",
+  "ondonoseto_s_entrance_no1"
+ ],
+ [
+  34.19583333,
+  132.5363889,
+  "Ondo Strait Southern Entrance 2, Kure",
+  "ondonoseto_s_entrance_no2"
+ ],
+ [
+  33.34305556,
+  132.015,
+  "Sada Cape Lighthouse",
+  "sadamisaki_lt"
+ ],
+ [
+  34.30333333,
+  133.8211111,
+  "Bisanseto Traffic Center",
+  "bisan_martis"
+ ],
+ [
+  41.86805556,
+  140.1138889,
+  "Kamome Island Lighthouse, Esashi",
+  "kamomeshima_lt"
+ ],
+ [
+  33.26666667,
+  131.9022222,
+  "Sekizaki Lighthouse, Oita",
+  "sekisaki_lt"
+ ],
+ [
+  33.96833333,
+  130.9613889,
+  "Hinoyama Tidal Signal Station, Shimonoseki",
+  "hinoyamashita_tss"
+ ],
+ [
+  32.76157667,
+  128.6415403,
+  "Mitraku Nagasaki Cape Lighthouse, Goto",
+  "miirakunagasakihana_lt"
+ ],
+ [
+  34.68777778,
+  129.4238889,
+  "Mishima Lighthouse, Tsushima",
+  "mitsushima_lt"
+ ],
+ [
+  34.10416667,
+  129.1686111,
+  "Mamutazaki Lighthouse, Tsushima",
+  "tsutsusaki_lt"
+ ],
+ [
+  33.86916667,
+  129.6863889,
+  "Wakamiya Lighthouse, Iki",
+  "wakamiya_lt"
+ ],
+ [
+  33.89722222,
+  130.9186111,
+  "Kanmon Strait Traffic Center, Kitakyushu",
+  "kanmon_martis"
+ ],
+ [
+  35.76194444,
+  136.0213889,
+  "Tateishi Cape, Tsuruga",
+  "tateishimisaki"
+ ],
+ [
+  34.97611111,
+  132.1522222,
+  "Ishimi Osaki Lighthouse, Gotsu",
+  "iwamiosakihana_lt"
+ ],
+ [
+  41.74194444,
+  140.5994444,
+  "Katsutosshiko Cape Lighthouse, Hokuto",
+  "kattoshimisaki_lt"
+ ],
+ [
+  35.43416667,
+  132.6297222,
+  "Izumo Hiomisaki Lighthouse, Izumo",
+  "izumohinomisaki_sakaguri_sl"
+ ],
+ [
+  35.56666667,
+  133.325,
+  "Miho Seki Lighthouse, Matsue",
+  "mihonoseki_lt"
+ ],
+ [
+  35.77722222,
+  135.2233333,
+  "Kyoga Cape Lighthouse, Kyotango",
+  "kyogamisaki_lt"
+ ],
+ [
+  35.54777778,
+  135.3413889,
+  "Bakuchi Cape Lighthouse, Maizuru",
+  "bakuchimisaki_lt"
+ ],
+ [
+  36.79194444,
+  137.0725,
+  "Fushiki Directional Light, Imizu",
+  "fushiki_dl"
+ ],
+ [
+  37.82222222,
+  138.2058333,
+  "Sawazaki Cape Lighthouse, Sado",
+  "sawasakihana_lt"
+ ],
+ [
+  36.61611111,
+  136.6027778,
+  "Ono Lighthouse, Kanazawa",
+  "ono_lt"
+ ],
+ [
+  37.95944444,
+  139.1358333,
+  "Agano River Mouth Lighthouse, Niigata",
+  "aganokawa_rm_lt"
+ ],
+ [
+  31.3675,
+  131.3458333,
+  "Toi Cape Lighthouse, Kushima",
+  "toimisaki_lt"
+ ],
+ [
+  43.23833333,
+  141.0155556,
+  "Hiyoriyama Lighthouse, Otaru",
+  "hiyoriyama_lt"
+ ],
+ [
+  32.08111111,
+  130.1711111,
+  "Kohirase Cape Lighthouse, Akune",
+  "kohirasehana_lt"
+ ],
+ [
+  32.625,
+  130.4441667,
+  "Sankaku Lighthouse, Kamiamakusa",
+  "misumi_lt"
+ ],
+ [
+  28.52944444,
+  129.6894444,
+  "Kasari Cape Lighthouse, Amami",
+  "kasarisaki_lt"
+ ],
+ [
+  26.24138889,
+  127.6766667,
+  "11th Regional Coast Guard Headquarters, Naha",
+  "11th_rcgh"
+ ],
+ [
+  24.36583333,
+  124.1116667,
+  "Ryukyu Kannon Cape Lighthouse, Ishigaki",
+  "ryukyukannonsaki_lt"
+ ],
+ [
+  24.45,
+  122.9344444,
+  "West Cape Lighthouse, Yonaguni Island",
+  "irisaki_lt"
+ ],
+ [
+  26.39888889,
+  127.9961111,
+  "Ikei Island Lighthouse, Okinawa",
+  "ikeishima_lt"
+ ],
+ [
+  43.855,
+  141.5275,
+  "Mashike Lighthouse, Hokkaido",
+  "mashike_lt"
+ ],
+ [
+  44.18,
+  143.7830556,
+  "Saroma Lake Mouth Lighthouse, Hokkaido",
+  "saromako_entrance_lt"
+ ]
+]

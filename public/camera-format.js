@@ -36,6 +36,12 @@ export async function liveDirectory() {
       const rows = await new Response(stream).json()
       return unpack(rows)
     }),
+    fetch('/coast.json').then(r=>r.json()).then(rows=>rows.map(([lat,lon,name,id])=>({
+      lat,lon,name,coast:id,format:'hls',
+      video:'https://camera.mics.kaiho.mlit.go.jp/realmovie/'+id+'-live.m3u8',
+      source:'Japan Coast Guard · www6.kaiho.mlit.go.jp · playlist adapted by Meridian',
+      details:{Country:'Japan', Network:'Marine Information and Communication System'},
+    }))),
     fetch('/california.json').then(async response => {
       if (!response.ok) throw Error('Caltrans catalogue unavailable')
       const rows = await response.json()

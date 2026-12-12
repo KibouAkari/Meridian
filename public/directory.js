@@ -111,7 +111,11 @@ export async function publicNetworks() {
   const data = await new Response(
     bytes[0] === 31 ? stream.pipeThrough(new DecompressionStream('gzip')) : stream,
   ).json()
-  return data.flatMap(([host, prefix, items]) =>
+  const jp = await fetch('/japan-photos.json').then(r=>r.json()).catch(()=>[])
+  const photos = jp.map(([lat,lon,name,image])=>({
+    lat,lon,name,image,source:'Japan · MLIT',details:{Country:'Japan',Media:'Operator snapshot'}
+  }))
+  return photos.concat(data.filter(([host])=>host!=='cam.river.go.jp').flatMap(([host, prefix, items]) =>
     items.map(([lat, lon, name, code, path]) => ({
       lat,
       lon,
@@ -125,7 +129,7 @@ export async function publicNetworks() {
         Media: 'Operator snapshot',
       },
     })),
-  )
+  ))
 }
 
 export async function publisherDirectory() {

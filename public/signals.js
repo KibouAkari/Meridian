@@ -28,6 +28,22 @@ export function cluster(items, project, width, height, cell = 32) {
   }
   return [...grid.values()]
 }
+// Camera dots have their own, finer grid so an airport or a radio cannot absorb one.
+export function signalGroups(points, project, w, h, zoom) {
+  const video = [], stills = [], others = []
+  for (const p of points) {
+    if (p.kind === 'cameras') video.push(p)
+    else if (p.kind === 'stills') stills.push(p)
+    else others.push(p)
+  }
+  const cell = Math.max(9, 15 - zoom / 2)
+  return [
+    ...cluster(others,project,w,h,Math.max(19,30-zoom)),
+    ...cluster(stills,project,w,h,cell),
+    ...cluster(video,project,w,h,cell),
+  ]
+}
+
 export const shapes = {
   airports: 'M-9 -9H9V9H-9Z M-2 -7V7H2V-7Z',
   quakes: 'M0 -10L10 0L0 10L-10 0Z M-5 -1H5V1H-5Z',
@@ -50,10 +66,13 @@ export function signalCanvas(canvas) {
       h = canvas.clientHeight
     if (!w || !h) return
     const dpr = Math.min(2, devicePixelRatio || 1)
-    canvas.width = Math.round(w * dpr)
-    canvas.height = Math.round(h * dpr)
-    ctx.scale(dpr, dpr)
-    groups = cluster(points, project, w, h, Math.max(19, 30 - zoom))
+    if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
+      canvas.width = Math.round(w*dpr)
+      canvas.height = Math.round(h*dpr)
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0)
+    ctx.clearRect(0,0,w,h)
+    groups = signalGroups(points, project, w, h, zoom)
     for (const { x, y, members } of groups) {
       const p = members.find((m) => m.iss) || members[0]
       ctx.save()
@@ -62,7 +81,12 @@ export function signalCanvas(canvas) {
       ctx.strokeStyle = '#07151f'
       ctx.lineWidth = 2.5
       ctx.lineJoin = 'round'
-      if (!p.iss && (members.length > 1 || zoom < 5 || p.kind === 'cyber')) {
+      if (p.kind === 'cameras' || p.kind === 'stills') {
+        ctx.beginPath()
+        ctx.arc(0,0,members.length > 1 ? 4 : 3,0,2*Math.PI)
+        ctx.stroke()
+        ctx.fill()
+      } else if (!p.iss && (members.length > 1 || zoom < 5 || p.kind === 'cyber')) {
         const r =
           p.kind === 'cyber'
             ? Math.min(10, 3 + Math.log2(1 + p.details.Events))
@@ -98,9 +122,9 @@ export function signalCanvas(canvas) {
       ctx.restore()
     }
   }
-  function hit(e) {
+  function hit(e, radius = 17) {
     const r = canvas.getBoundingClientRect()
-    let nearest = 17,
+    let nearest = radius,
       result
     for (const g of groups) {
       const distance = Math.hypot(e.clientX - r.left - g.x, e.clientY - r.top - g.y)
@@ -109,7 +133,10 @@ export function signalCanvas(canvas) {
         result = g.members
       }
     }
-    return result
+    if (!result) return
+    // Keep exactly overlapping layers selectable.
+    const match = groups.find(g=>g.members===result)
+    return groups.filter(g=>Math.hypot(g.x-match.x,g.y-match.y)<5).flatMap(g=>g.members)
   }
   return { render, hit }
 }
